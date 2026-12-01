@@ -74,6 +74,7 @@ type findingRecord struct {
 	Announced             bool            `json:"announced,omitempty"`
 	ReportedDiscrepancies []string        `json:"reported_discrepancies,omitempty"`
 	EvidenceKey           string          `json:"evidence_key,omitempty"`
+	PendingReplyKey       string          `json:"pending_reply_key,omitempty"`
 }
 
 type findingRegistry struct {
@@ -268,6 +269,10 @@ Respect documented accepted risks.
 Use the locked skill's review.json format. Finding IDs in that file are pass-local until the controller reconciles them.
 In the final controller draft, leave discussions empty. Keep body to one short summary without restating finding text.
 Include finding_assessments as an array, even when empty. Each assessment has status and a concrete reason.
+For an open or regressed finding, write reason as a concise reply to any attempted fix or material counterargument:
+state the remaining condition, its impact, why the proposed fix does not address it, and the next change needed.
+The controller posts that reason in the existing open thread after new discussion input or changed evidence.
+An accepted fix is resolved without a reply. Manually resolved findings remain excluded.
 For an existing finding, include known_id from the registry. For a new finding, include report_id from review.json.
 When review.json includes an updated record for a known finding, also include report_id.
 Map every review.json finding to exactly one assessment. Use these statuses: open, fixed, regressed, accepted_risk,
@@ -279,5 +284,11 @@ finding has no valid inline position. Do not duplicate an existing thread with a
 If new evidence materially changes a discrepancy, include evidence_key with a short stable reference to the
 decisive code or reply. Keep the prior key when the evidence has not changed. ReviewCTL assigns IDs and decides
 whether to post, close, or reopen discussions.
+For open and regressed findings, evidence_key identifies the substantive evidence, not the wording or current SHA.
+Change it when a new attempted fix changes the relevant code or contract, even if the remaining defect has the same
+explanation. Keep it unchanged for unrelated commits and rephrased reasons. If the prior key is missing and the
+substantive evidence is unchanged, leave it empty: setting the first key means new evidence warrants an explanation.
+The controller separately tracks which discussion comments and edits have received an explanation, so address new
+arguments even with the same key.
 `, inputPath), nil
 }

@@ -216,6 +216,32 @@ func TestValidateDiscussionOutcomesChecksRepliesAndFinalState(t *testing.T) {
 	}
 }
 
+func TestReplyOutcomeRequiresNewReplyAndPreservesOpenState(t *testing.T) {
+	initial := []githubReviewThread{{ID: "owned", Comments: []githubReviewComment{{DatabaseID: 1, Author: "reviewer"}}}}
+	for _, tc := range []struct {
+		name     string
+		resolved bool
+		replies  []githubReviewComment
+		invalid  bool
+	}{
+		{name: "verified reply", replies: []githubReviewComment{{DatabaseID: 2, ReplyToID: 1, Author: "reviewer"}}},
+		{name: "missing reply", invalid: true},
+		{name: "changed resolution", resolved: true, replies: []githubReviewComment{{DatabaseID: 2, ReplyToID: 1, Author: "reviewer"}}, invalid: true},
+		{name: "foreign reply", replies: []githubReviewComment{{DatabaseID: 2, ReplyToID: 1, Author: "someone-else"}}, invalid: true},
+		{name: "duplicate replies", replies: []githubReviewComment{{DatabaseID: 2, ReplyToID: 1, Author: "reviewer"},
+			{DatabaseID: 3, ReplyToID: 1, Author: "reviewer"}}, invalid: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			comments := append([]githubReviewComment{{DatabaseID: 1, Author: "reviewer"}}, tc.replies...)
+			current := []githubReviewThread{{ID: "owned", IsResolved: tc.resolved, Comments: comments}}
+			err := validateDiscussionOutcomes(initial, current, "reviewer", []DiscussionOutcome{{ThreadID: "owned", Action: "reply", ReplyID: "2"}})
+			if (err != nil) != tc.invalid {
+				t.Errorf("validateDiscussionOutcomes(%s) = %v, want rejection=%t", tc.name, err, tc.invalid)
+			}
+		})
+	}
+}
+
 func TestValidateDiscussionOutcomesRejectsUnverifiedResults(t *testing.T) {
 	if err := validateDiscussionOutcomes(nil, nil, "reviewer", nil); err == nil {
 		t.Fatal("accepted a receipt without discussion_outcomes")

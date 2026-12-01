@@ -45,6 +45,7 @@ type DiscussionAction struct {
 	FindingID        string `json:"finding_id,omitempty"`
 	VerifiedSHA      string `json:"verified_sha,omitempty"`
 	ExpectedResolver string `json:"expected_resolver,omitempty"`
+	ReplyKey         string `json:"reply_key,omitempty"`
 }
 
 type Publication struct {
@@ -130,7 +131,7 @@ func validateDraft(draft ReviewDraft, attempt Attempt, owned []string, selfAutho
 		seen[id] = false
 	}
 	for _, action := range draft.Discussions {
-		if action.FindingID != "" || action.VerifiedSHA != "" || action.ExpectedResolver != "" {
+		if action.FindingID != "" || action.VerifiedSHA != "" || action.ExpectedResolver != "" || action.ReplyKey != "" {
 			return fmt.Errorf("review draft includes controller discussion action data")
 		}
 		if visited, exists := seen[action.ThreadID]; !exists || visited {
@@ -142,7 +143,7 @@ func validateDraft(draft ReviewDraft, attempt Attempt, owned []string, selfAutho
 			if action.Body != "" {
 				return fmt.Errorf("discussion action without a reply must omit body")
 			}
-		case "resolved_with_reply", "open_with_reply":
+		case "resolved_with_reply", "open_with_reply", "reply":
 			if strings.TrimSpace(action.Body) == "" || strings.Contains(action.Body, "<!-- reviewctl:") {
 				return fmt.Errorf("discussion reply requires body without controller markers")
 			}

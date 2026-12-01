@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -109,7 +110,7 @@ func (entry *findingRecord) assess(attempt Attempt, assessment FindingAssessment
 	}
 	entry.Events = append(entry.Events, findingEvent{RoundID: attempt.RoundID, Pass: attempt.Pass,
 		HeadSHA: attempt.HeadSHA, Status: assessment.Status, Reason: assessment.Reason, EvidenceKey: assessment.EvidenceKey})
-	if status == findingUnverified || status != assessment.Status {
+	if status == findingUnverified || status == findingAccepted && status != assessment.Status {
 		return nil
 	}
 	if entry.Thread == nil && status == findingRegression && entry.Status != findingRegression {
@@ -119,7 +120,28 @@ func (entry *findingRecord) assess(attempt Attempt, assessment FindingAssessment
 	if assessment.EvidenceKey != "" {
 		entry.EvidenceKey = assessment.EvidenceKey
 	}
+	if status == findingFixed || status == findingAccepted || status == findingWithdrawn {
+		entry.PendingReplyKey = ""
+	}
 	return nil
+}
+
+func (entry findingRecord) rejectionReplyKey(thread githubReviewThread) (string, bool) {
+	type feedbackComment struct {
+		ID           int64
+		Author, Body string
+	}
+	var feedback []feedbackComment
+	for _, comment := range thread.Comments[1:] {
+		body := strings.TrimSpace(comment.Body)
+		if body != "" && !strings.Contains(body, "<!-- reviewctl:discussion:") &&
+			!strings.HasPrefix(body, "/reviewctl ") && !strings.HasSuffix(normalizeGitHubLogin(comment.Author), "[bot]") &&
+			comment.DatabaseID > 0 {
+			feedback = append(feedback, feedbackComment{comment.DatabaseID, normalizeGitHubLogin(comment.Author), body})
+		}
+	}
+	raw, _ := json.Marshal(feedback)
+	return fmt.Sprintf("open:%s:feedback:%x", entry.EvidenceKey, sha256.Sum256(raw)), len(feedback) != 0
 }
 
 func (draft *ReviewDraft) prepareFindingPublication(input FindingPass, registry findingRegistry, inline map[string]ReviewComment) {
@@ -129,7 +151,8 @@ func (draft *ReviewDraft) prepareFindingPublication(input FindingPass, registry 
 	draft.FindingAssessments = nil
 	metadata := FindingPublication{Discrepancies: map[string]string{}}
 	var notes []string
-	for _, f := range registry.Findings {
+	for i := range registry.Findings {
+		f := &registry.Findings[i]
 		if f.Thread == nil {
 			if f.Announced || (f.Status != findingOpen && f.Status != findingRegression) {
 				continue
@@ -150,6 +173,7 @@ func (draft *ReviewDraft) prepareFindingPublication(input FindingPass, registry 
 			continue
 		}
 		action := DiscussionAction{ThreadID: f.Thread.ID, FindingID: f.ID, VerifiedSHA: f.VerifiedSHA}
+		replyKey, feedback := f.rejectionReplyKey(thread)
 		switch {
 		case f.Status == findingFixed && !thread.IsResolved:
 			action.Action = "resolved"
@@ -157,11 +181,15 @@ func (draft *ReviewDraft) prepareFindingPublication(input FindingPass, registry 
 			action.Action = "open_with_reply"
 			action.ExpectedResolver = f.Thread.ResolvedBy
 			action.Body = fmt.Sprintf("%s reproduced at `%s`. %s", f.ID, f.VerifiedSHA, f.Reason)
-		case f.Status == findingRegression && !thread.IsResolved:
-			key := "regressed:" + f.EvidenceKey
-			if !slices.Contains(f.ReportedDiscrepancies, key) {
-				metadata.Discrepancies[f.ID] = key
-				notes = append(notes, fmt.Sprintf("- [%s](%s) regressed. %s", f.ID, f.Thread.URL, f.Reason))
+			action.ReplyKey = replyKey
+		case (f.Status == findingOpen || f.Status == findingRegression) && !thread.IsResolved:
+			previous := input.Registry.byID(f.ID)
+			changed := previous != nil && previous.EvidenceKey != f.EvidenceKey
+			if len(f.Events) != 0 && (f.Events[len(f.Events)-1].Status == findingOpen ||
+				f.Events[len(f.Events)-1].Status == findingRegression) && (feedback || changed || f.PendingReplyKey != "") &&
+				!slices.Contains(f.ReportedDiscrepancies, replyKey) {
+				action.Action, action.Body, action.ReplyKey = "reply", f.Reason, replyKey
+				f.PendingReplyKey = replyKey
 			}
 		}
 		if action.Action != "" {
@@ -239,6 +267,13 @@ func (s *Store) recordFindingPublication(ctx context.Context, publication Public
 			key := "regressed:" + entry.EvidenceKey
 			if !slices.Contains(entry.ReportedDiscrepancies, key) {
 				entry.ReportedDiscrepancies = append(entry.ReportedDiscrepancies, key)
+			}
+		}
+		if action.ReplyKey != "" && !current.Resolved && found && outcome.Action == action.Action && outcome.ReplyID != "" &&
+			!slices.Contains(entry.ReportedDiscrepancies, action.ReplyKey) {
+			entry.ReportedDiscrepancies = append(entry.ReportedDiscrepancies, action.ReplyKey)
+			if entry.PendingReplyKey == action.ReplyKey {
+				entry.PendingReplyKey = ""
 			}
 		}
 		entry.observeThread(attempt, current)

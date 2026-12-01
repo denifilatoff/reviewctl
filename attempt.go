@@ -637,7 +637,7 @@ func trustedInstruction(pr PullRequest, head, digest, source, receipt string, di
 	ownedDiscussions, _ := json.Marshal(discussionIDs)
 	draftContract := `Reassess every listed owned discussion using the installed skill. For a completed review, propose exactly one action
 per listed thread.
-Actions are preserved, resolved, resolved_with_reply, or open_with_reply. For actions with a reply, include body.
+Actions are preserved, resolved, resolved_with_reply, open_with_reply, or reply. For actions with a reply, include body.
 For other actions omit body. Do not propose actions on other users' threads.
 Return exactly one JSON object with provider, repository, number, head_sha, skill_digest, verdict, body, comments,
 discussions, and new_findings. Set new_findings to true for independent new findings, including general findings in

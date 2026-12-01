@@ -315,6 +315,8 @@ func validateDiscussionOutcomes(initial, current []githubReviewThread, login str
 			ok = thread.IsResolved && hasReply
 		case "open_with_reply":
 			ok = !thread.IsResolved && hasReply
+		case "reply":
+			ok = thread.IsResolved == before.IsResolved && hasReply
 		case "preserved":
 			ok = thread.IsResolved == before.IsResolved && outcome.ReplyID == "" && len(newReplies) == 0
 		default:

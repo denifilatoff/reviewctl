@@ -31,6 +31,8 @@ across commits and review rounds. Existing open ReviewCTL threads are linked to 
 Each new round checks the current PR diff and the open findings. When ReviewCTL verifies a fix, it resolves the
 conversation without adding a reply and records the verification evidence and commit locally. If later changes bring the
 same defect back, ReviewCTL can reopen a thread it previously closed and keep the same finding ID.
+When a proposed fix is not accepted, ReviewCTL explains why in the existing thread and keeps it open. It skips an
+equivalent explanation until discussion input or relevant evidence changes. New arguments receive a fresh assessment.
 
 ## Install
 

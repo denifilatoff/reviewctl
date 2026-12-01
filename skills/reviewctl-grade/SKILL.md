@@ -35,6 +35,10 @@ Apply this feedback policy in the axis briefs, independent verification, and fin
 - Write feedback in a calm, collegial tone. State the triggering condition, its consequence, and a practical remedy.
   Discuss the code without judging the author's competence or intent. Keep summaries and replies concise, and avoid
   repeating a finding already covered by its discussion.
+- When a proposed fix or new argument does not resolve an existing finding, explain the remaining condition and impact,
+  assess the author's argument, and identify the next change needed. Put this in the assessment reason for ReviewCTL to
+  deliver in the same thread. Preserve evidence keys for unchanged evidence; a new relevant fix can change the evidence
+  even when the remaining defect is the same. Accepted fixes resolve silently; manually resolved findings stay excluded.
 
 Put the skill's working directory under the controller's attempt workspace. Review the controller's pinned checkout.
 Use that head in `review.json` and in the axis and verifier briefs. Before handing over, check that the checkout
