@@ -62,7 +62,9 @@ History records the requested model and effort and the values from session logs.
 ReviewCTL asks reviewers to focus new findings on concrete consequences and omit cosmetic nits, personal preferences,
 optional refactors, and speculative hardening. Questions must help establish a material defect. Feedback uses a calm,
 collegial tone and explains the condition, consequence, and practical remedy. Independent verification, severity rules,
-and handling of prior findings still apply.
+and handling of prior findings still apply. Reviewers assess the stated contract and respect scope limitations explained
+by the author in discussion. They do not demand support for scenarios outside that contract. A contradiction with an
+explicit documented promise or a defect in supported use can still be reported.
 
 Install [ccusage](https://ccusage.com/guide/) version 20.0.19 or newer within 20.x and put it on the same `PATH` as
 `reviewctl`. Cost estimation uses `ccusage codex session --json --no-offline`, with only the review's session logs

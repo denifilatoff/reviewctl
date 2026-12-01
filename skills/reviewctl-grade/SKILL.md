@@ -14,6 +14,11 @@ Follow repository guidance for inspecting and testing code within the controller
 
 Apply this feedback policy in the axis briefs, independent verification, and final report:
 
+- Judge the change against its stated contract. Do not require support for scenarios outside that contract or report
+  their absence as defects. Treat limitations the author explains in the discussion as scope evidence, and apply them
+  to equivalent cases across the PR. If a limitation contradicts an explicit documented promise, identify that mismatch;
+  do not assume that extending the implementation is the required remedy. Defects reachable in supported use remain
+  eligible findings.
 - Read the finding registry and its declined discussions before proposing new findings. Compare candidates with the
   closed discussion's defect, triggering condition, consequence, and any agreed scope limitation. A different title,
   wording, line, file, or suggested fix does not make the same concern new. Apply an agreed limitation to equivalent
