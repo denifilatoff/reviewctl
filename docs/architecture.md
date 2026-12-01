@@ -279,6 +279,12 @@ pre-existing comments remain intact. Each reply contains a marker tied to the pr
 recovers that reply before attempting another write. The controller derives resolve and reopen actions from verified
 finding status and recorded closure provenance. `discussion_changed` keeps the PR queued for reassessment when
 human comments or state changes invalidate a saved action.
+Rejected fixes use a reply-only action that preserves the open thread. After verified delivery, the finding registry
+records a key combining the assessment's substantive evidence key with the IDs, authors, and text of discussion input.
+Controller replies, commands, bots, and empty input are excluded. This prevents repeat notifications after restart
+while allowing a response to a new or edited argument even when the defect's explanation is unchanged.
+An undelivered explanation remains pending across reassessment, including after GitHub rejects a prepared publication.
+Only verified delivery acknowledges it; an accepted fix, withdrawn finding, or accepted risk cancels it.
 
 Before posting a new review, ReviewCTL validates the discussion snapshot used for its assessment. Discussion writes
 use fresh thread reads under the authenticated GitHub login. Verified fixes resolve threads without a reply; reopening

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 )
 
 func discussionReplyBody(publication Publication, action DiscussionAction) string {
@@ -22,7 +23,7 @@ func inspectPublicationDiscussion(publication Publication, action DiscussionActi
 		return false, 0, fail("discussion_changed", "owned discussion %s changed; reassess before writing", action.ThreadID)
 	}
 	resolved := before.IsResolved
-	if action.Action != "preserved" {
+	if action.Action != "preserved" && action.Action != "reply" {
 		resolved = action.Action != "open_with_reply"
 	}
 	if current.IsResolved != before.IsResolved && current.IsResolved != resolved {
@@ -56,7 +57,8 @@ func (publication Publication) receivedDiscussionFeedback(before, current github
 		original[comment.DatabaseID] = comment
 	}
 	for _, comment := range current.Comments {
-		if normalizeGitHubLogin(comment.Author) != publication.Login &&
+		if (normalizeGitHubLogin(comment.Author) != publication.Login ||
+			!strings.Contains(comment.Body, "<!-- reviewctl:discussion:")) &&
 			original[comment.DatabaseID] != comment {
 			return true
 		}
@@ -94,7 +96,7 @@ func syncPublicationDiscussions(ctx context.Context, cfg Config, publication Pub
 				return nil, err
 			}
 		}
-		if publication.receivedDiscussionFeedback(before, current) {
+		if publication.receivedDiscussionFeedback(before, current) || action.Action == "reply" && current.IsResolved {
 			deferred[action.ThreadID] = true
 			continue
 		}
@@ -147,7 +149,7 @@ func syncPublicationDiscussions(ctx context.Context, cfg Config, publication Pub
 				if _, err := publication.targetAfterStart(ctx, cfg); err != nil {
 					return nil, err
 				}
-				if publication.receivedDiscussionFeedback(before, current) {
+				if publication.receivedDiscussionFeedback(before, current) || action.Action == "reply" && current.IsResolved {
 					deferred[action.ThreadID] = true
 					continue
 				}

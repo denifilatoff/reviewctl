@@ -77,6 +77,29 @@ func TestDraftValidationRequiresDistinctOwnedDiscussions(t *testing.T) {
 	}
 }
 
+func TestReplyDraftRequiresBodyAndExcludesControllerMetadata(t *testing.T) {
+	pr, _ := ParsePullRequestURL("https://github.com/acme/service/pull/7")
+	attempt := Attempt{PullRequest: pr, HeadSHA: "head", SkillDigest: "digest"}
+	for _, tc := range []struct {
+		name, body, key string
+		invalid         bool
+	}{
+		{name: "owned explanation", body: "The proposed fix still misses the supported input."},
+		{name: "missing explanation", invalid: true},
+		{name: "controller acknowledgement key", body: "An explanation.", key: "forged-key", invalid: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			draft := ReviewDraft{Provider: pr.Provider, Repository: pr.Repository, Number: pr.Number,
+				HeadSHA: "head", SkillDigest: "digest", Verdict: "APPROVE", Body: "Summary.",
+				Comments: []ReviewComment{}, Discussions: []DiscussionAction{{ThreadID: "owned", Action: "reply", Body: tc.body, ReplyKey: tc.key}}}
+			err := validateDraft(draft, attempt, []string{"owned"}, false)
+			if (err != nil) != tc.invalid {
+				t.Errorf("validateDraft(reply %s) = %v, want rejection=%t", tc.name, err, tc.invalid)
+			}
+		})
+	}
+}
+
 func TestDraftValidationIdentifiesInvalidCommentField(t *testing.T) {
 	pr, _ := ParsePullRequestURL("https://github.com/acme/service/pull/7")
 	attempt := Attempt{PullRequest: pr, HeadSHA: "head", SkillDigest: "digest"}

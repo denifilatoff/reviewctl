@@ -268,6 +268,91 @@ func TestFindingThreadDecisionsPreserveHumanClosureAndReopenControllerClosure(t 
 	}
 }
 
+func TestRejectedFixRepliesRequireNewInputOrChangedEvidence(t *testing.T) {
+	for _, tc := range []struct {
+		name, status, assessment, evidence, author, reply string
+		resolved                                          bool
+		wantReplies                                       int
+	}{
+		{name: "unchanged evidence at another head", evidence: "same"},
+		{name: "new relevant fix evidence", evidence: "new-attempt", wantReplies: 1},
+		{name: "same-account human argument", evidence: "same", author: "reviewer", reply: "Fixed it.", wantReplies: 1},
+		{name: "other human argument", evidence: "same", author: "author", reply: "Why is this still open?", wantReplies: 1},
+		{name: "bot input", evidence: "same", author: "build[bot]", reply: "Build passed."},
+		{name: "review command", evidence: "same", author: "author", reply: "/reviewctl review"},
+		{name: "controller reply", evidence: "same", author: "reviewer", reply: "Prior explanation.\n<!-- reviewctl:discussion:key:owned -->"},
+		{name: "empty input", evidence: "same", author: "author", reply: "  "},
+		{name: "manual closure", evidence: "new-attempt", resolved: true, author: "author", reply: "Not in scope."},
+		{name: "accepted risk", status: findingAccepted, evidence: "new-attempt", author: "author", reply: "Risk accepted."},
+		{name: "withdrawn finding", status: findingWithdrawn, evidence: "new-attempt", author: "author", reply: "This premise is wrong."},
+		{name: "unverified assessment", assessment: findingUnverified, evidence: "new-attempt", author: "author", reply: "Fixed it."},
+		{name: "regression with new evidence", status: findingRegression, evidence: "new-attempt", wantReplies: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			status, assessment := tc.status, tc.assessment
+			if status == "" {
+				status = findingOpen
+			}
+			if assessment == "" {
+				assessment = findingOpen
+			}
+			thread := githubReviewThread{ID: "owned", IsResolved: tc.resolved,
+				Comments: []githubReviewComment{{DatabaseID: 1, Author: "reviewer", Body: "Original finding."}}}
+			if tc.author != "" {
+				thread.Comments = append(thread.Comments, githubReviewComment{DatabaseID: 2, ReplyToID: 1, Author: tc.author, Body: tc.reply})
+			}
+			entry := findingRecord{ID: "F1", Status: status, EvidenceKey: tc.evidence, Reason: "The new fix still misses the supported input.",
+				Thread: &findingThread{ID: "owned", Resolved: tc.resolved}, VerifiedSHA: "new-head",
+				Events: []findingEvent{{Status: assessment}}}
+			input := FindingPass{Registry: findingRegistry{Findings: []findingRecord{{ID: "F1", EvidenceKey: "same", VerifiedSHA: "old-head"}}},
+				threads: map[string]githubReviewThread{"owned": thread}, login: "reviewer"}
+			draft := findingTestDraft()
+			draft.prepareFindingPublication(input, findingRegistry{Findings: []findingRecord{entry}}, nil)
+			if len(draft.Discussions) != tc.wantReplies {
+				t.Fatalf("discussion actions = %+v, want %d replies", draft.Discussions, tc.wantReplies)
+			}
+			for _, action := range draft.Discussions {
+				if action.Action != "reply" || action.ThreadID != "owned" || action.Body != entry.Reason {
+					t.Errorf("explanation action = %+v, want a reply in owned with reason %q", action, entry.Reason)
+				}
+			}
+		})
+	}
+}
+
+func TestOpenReassessmentUpdatesRegressionEvidence(t *testing.T) {
+	entry := findingRecord{ID: "F1", Status: findingRegression, EvidenceKey: "old", Reason: "Old evidence."}
+	assessment := FindingAssessment{Status: findingOpen, EvidenceKey: "new-fix", Reason: "The new fix still leaves a supported path broken."}
+	if err := entry.assess(findingTestAttempt(t, 2, 1, "new-head"), assessment); err != nil {
+		t.Fatal(err)
+	}
+	if entry.Status != findingRegression || entry.EvidenceKey != "new-fix" || entry.Reason != assessment.Reason {
+		t.Errorf("regression after reassessment = %+v, want retained regression with the current evidence and explanation", entry)
+	}
+}
+
+func TestFindingAssessmentCancelsPendingExplanationOnlyWhenSettled(t *testing.T) {
+	for _, tc := range []struct {
+		status, wantStatus, wantPending string
+	}{
+		{findingFixed, findingFixed, ""},
+		{findingAccepted, findingAccepted, ""},
+		{findingWithdrawn, findingWithdrawn, ""},
+		{findingUnverified, findingOpen, "pending-explanation"},
+	} {
+		t.Run(tc.status, func(t *testing.T) {
+			entry := findingRecord{ID: "F1", Status: findingOpen, PendingReplyKey: "pending-explanation"}
+			assessment := FindingAssessment{Status: tc.status, Reason: "Verified the current disposition."}
+			if err := entry.assess(findingTestAttempt(t, 2, 1, "head"), assessment); err != nil {
+				t.Fatal(err)
+			}
+			if entry.Status != tc.wantStatus || entry.PendingReplyKey != tc.wantPending {
+				t.Errorf("assessment = %+v, want status=%q and pending explanation=%q", entry, tc.wantStatus, tc.wantPending)
+			}
+		})
+	}
+}
+
 func TestLockedSkillFindingIDCompatibility(t *testing.T) {
 	path := os.Getenv("REVIEWCTL_LOCKED_SCHEMA")
 	if path == "" {

@@ -1751,8 +1751,12 @@ func helperGH(args []string) {
 		threads[target].Comments = append(threads[target].Comments, githubReviewComment{
 			DatabaseID: replyID, Author: "reviewer", ReplyToID: parentID, Body: request.Body})
 		if os.Getenv("REVIEWCTL_FAKE_HUMAN_REPLY_AFTER_REPLY") != "" {
+			author := os.Getenv("REVIEWCTL_FAKE_HUMAN_REPLY_AUTHOR")
+			if author == "" {
+				author = "human"
+			}
 			threads[target].Comments = append(threads[target].Comments, githubReviewComment{
-				DatabaseID: replyID + 1, Author: "human", ReplyToID: parentID, Body: "This still loses data; do not resolve it."})
+				DatabaseID: replyID + 1, Author: author, ReplyToID: parentID, Body: "This still loses data; do not resolve it."})
 		}
 		payload, _ := json.Marshal(threads)
 		if os.WriteFile(state+".threads.json", payload, 0o600) != nil {
@@ -2384,6 +2388,10 @@ func helperFindingAssessments(draft *ReviewDraft, input FindingPass) []map[strin
 			continue
 		}
 		assessment := FindingAssessment{KnownID: entry.ID, Reason: "Verified the updated implementation."}
+		if reason := os.Getenv("REVIEWCTL_FAKE_FINDING_REASON"); reason != "" {
+			assessment.Reason = reason
+		}
+		assessment.EvidenceKey = os.Getenv("REVIEWCTL_FAKE_EVIDENCE_KEY")
 		switch {
 		case action == "open_with_reply" && (entry.Status == findingFixed || entry.Status == findingRegression):
 			assessment.Status = findingRegression

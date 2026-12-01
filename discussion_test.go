@@ -82,6 +82,231 @@ func TestControllerSynchronizesOwnedThreadsIndependently(t *testing.T) {
 	}
 }
 
+func rejectedFixPublicationFixture(t *testing.T) (Config, PullRequest, *Store, string) {
+	t.Helper()
+	cfg, pr, store, temp := publicationFixture(t)
+	t.Setenv("REVIEWCTL_FAKE_OWNED_DISCUSSION", "1")
+	t.Setenv("REVIEWCTL_FAKE_FINDING_REASON", "Always mode requires terminal stdin before the plugin can read cached credentials. Exclude that mode from the supported inputs.")
+	t.Setenv("REVIEWCTL_FAKE_EVIDENCE_KEY", "always-requires-stdin")
+	threads := fakeGHThreads()
+	threads[0].Comments = append(threads[0].Comments, githubReviewComment{
+		DatabaseID: 2, ReplyToID: 1, Author: "reviewer", Body: "Fixed by signing in once with kubectl.",
+	})
+	raw, err := json.Marshal(threads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(temp, "published.threads.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return cfg, pr, store, temp
+}
+
+func TestControllerExplainsRejectedFixWithoutRepeatingUnchangedEvidence(t *testing.T) {
+	cfg, pr, store, temp := rejectedFixPublicationFixture(t)
+	ctx := context.Background()
+	first := ProcessAttempt(ctx, cfg, store, pr)
+	threads := fakeGHThreads()
+	if !first.Success || len(threads) != 1 || threads[0].IsResolved || len(threads[0].Comments) != 3 {
+		t.Fatalf("rejected fix = %+v, threads=%+v; want an explanation and an open thread", first, threads)
+	}
+	if body := threads[0].Comments[2].Body; !strings.HasPrefix(body, os.Getenv("REVIEWCTL_FAKE_FINDING_REASON")) {
+		t.Errorf("rejection reply = %q, want the verified explanation", body)
+	}
+	if err := store.Finish(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	path := store.path
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := OpenStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if _, err := reopened.EnqueueMany(ctx, []PullRequest{pr}); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("REVIEWCTL_FAKE_FINDING_REASON", "Cached credentials do not bypass the terminal check for Always mode.")
+	second := ProcessAttempt(ctx, cfg, reopened, pr)
+	threads = fakeGHThreads()
+	if !second.Success || len(threads[0].Comments) != 3 || threads[0].IsResolved {
+		t.Fatalf("unchanged rejection after restart = %+v, threads=%+v; want no repeated explanation", second, threads)
+	}
+	if attempts := readTestCounter(filepath.Join(temp, "published.reply-attempts")); attempts != 1 {
+		t.Errorf("reply POST attempts across unchanged reviews = %d, want 1", attempts)
+	}
+	if err := reopened.Finish(ctx, second); err != nil {
+		t.Fatal(err)
+	}
+	threads[0].Comments = append(threads[0].Comments, githubReviewComment{
+		DatabaseID: 4, ReplyToID: 1, Author: "reviewer", Body: "The plugin has a disk cache; why does it still need stdin?",
+	})
+	raw, err := json.Marshal(threads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(temp, "published.threads.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reopened.EnqueueMany(ctx, []PullRequest{pr}); err != nil {
+		t.Fatal(err)
+	}
+	third := ProcessAttempt(ctx, cfg, reopened, pr)
+	threads = fakeGHThreads()
+	if !third.Success || len(threads[0].Comments) != 5 || threads[0].IsResolved {
+		t.Errorf("new argument with unchanged evidence = %+v, threads=%+v; want another explanation and an open thread", third, threads)
+	}
+	if err := reopened.Finish(ctx, third); err != nil {
+		t.Fatal(err)
+	}
+	threads[0].Comments[1].Body = "Fixed by changing the plugin's interactiveMode to IfAvailable."
+	raw, err = json.Marshal(threads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(temp, "published.threads.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reopened.EnqueueMany(ctx, []PullRequest{pr}); err != nil {
+		t.Fatal(err)
+	}
+	fourth := ProcessAttempt(ctx, cfg, reopened, pr)
+	threads = fakeGHThreads()
+	if !fourth.Success || len(threads[0].Comments) != 6 || threads[0].IsResolved {
+		t.Errorf("edited earlier argument = %+v, threads=%+v; want a fresh explanation", fourth, threads)
+	}
+}
+
+func TestControllerRecoversRejectedFixReplyWithoutDuplicate(t *testing.T) {
+	cfg, pr, store, temp := rejectedFixPublicationFixture(t)
+	t.Setenv("REVIEWCTL_FAKE_LOST_REPLY_RESPONSE", "1")
+	ctx := context.Background()
+	first := ProcessAttempt(ctx, cfg, store, pr)
+	if first.Success || first.ErrorCode != "publication_failed" {
+		t.Fatalf("lost rejection reply response = %+v, want recoverable publication failure", first)
+	}
+	if err := store.Finish(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	second := ProcessAttempt(ctx, cfg, store, pr)
+	threads := fakeGHThreads()
+	if !second.Success || !second.Recovered || len(threads) != 1 || threads[0].IsResolved || len(threads[0].Comments) != 3 {
+		t.Errorf("recovered rejection reply = %+v, threads=%+v; want one explanation and an open thread", second, threads)
+	}
+	if attempts := readTestCounter(filepath.Join(temp, "published.reply-attempts")); attempts != 1 {
+		t.Errorf("rejection reply POST attempts = %d, want 1", attempts)
+	}
+}
+
+func TestControllerRetainsCodeFixExplanationAfterRejectedDelivery(t *testing.T) {
+	cfg, pr, store, temp := publicationFixture(t)
+	ctx := context.Background()
+	t.Setenv("REVIEWCTL_FAKE_OWNED_DISCUSSION", "1")
+	input, err := store.prepareFindingPass(ctx, findingTestAttempt(t, 1, 1, "old-head"), fakeGHThreads(), "reviewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.Registry.Findings[0].EvidenceKey = "before-fix"
+	raw, err := json.Marshal(input.Registry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec(`UPDATE finding_registries SET payload = ? WHERE pr_url = ?`, raw, pr.URL); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("REVIEWCTL_FAKE_EVIDENCE_KEY", "after-attempted-fix")
+	t.Setenv("REVIEWCTL_FAKE_FINDING_REASON", "The attempted fix still leaves the supported input unchecked.")
+	t.Setenv("REVIEWCTL_FAKE_REJECT_REPLY", "1")
+	first := ProcessAttempt(ctx, cfg, store, pr)
+	if first.Success || first.ErrorCode != "draft_rejected" {
+		t.Fatalf("rejected explanation = %+v, want draft_rejected", first)
+	}
+	if err := store.Finish(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("REVIEWCTL_FAKE_REJECT_REPLY", "")
+	second := ProcessAttempt(ctx, cfg, store, pr)
+	threads := fakeGHThreads()
+	if !second.Success || second.Recovered || len(threads) != 1 || threads[0].IsResolved || len(threads[0].Comments) != 2 {
+		t.Fatalf("fresh assessment after rejected delivery = %+v, threads=%+v; want one delivered explanation", second, threads)
+	}
+	if err := store.Finish(ctx, second); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.EnqueueMany(ctx, []PullRequest{pr}); err != nil {
+		t.Fatal(err)
+	}
+	third := ProcessAttempt(ctx, cfg, store, pr)
+	threads = fakeGHThreads()
+	if !third.Success || len(threads[0].Comments) != 2 || threads[0].IsResolved {
+		t.Errorf("unchanged assessment after delivered explanation = %+v, threads=%+v; want no repeated reply", third, threads)
+	}
+	if attempts := readTestCounter(filepath.Join(temp, "published.reply-attempts")); attempts != 2 {
+		t.Errorf("explanation POST attempts = %d, want one rejected and one successful attempt", attempts)
+	}
+}
+
+func TestControllerSkipsRejectedFixReplyAfterManualResolution(t *testing.T) {
+	cfg, pr, store, temp := rejectedFixPublicationFixture(t)
+	t.Setenv("REVIEWCTL_FAKE_LOST_POST_RESPONSE", "1")
+	ctx := context.Background()
+	first := ProcessAttempt(ctx, cfg, store, pr)
+	if first.Success || first.ErrorCode != "publication_failed" {
+		t.Fatalf("interrupted rejection review = %+v, want recoverable publication failure", first)
+	}
+	if err := store.Finish(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	threads := fakeGHThreads()
+	threads[0].IsResolved, threads[0].ResolvedBy = true, "reviewer"
+	raw, err := json.Marshal(threads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(temp, "published.threads.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	result := ProcessAttempt(ctx, cfg, store, pr)
+	if !result.Success || !result.Recovered || len(result.DiscussionOutcomes) != 0 {
+		t.Fatalf("retry after manual resolution = %+v, want no rejection reply", result)
+	}
+	if attempts := readTestCounter(filepath.Join(temp, "published.reply-attempts")); attempts != 0 {
+		t.Errorf("reply POST attempts after manual resolution = %d, want 0", attempts)
+	}
+	input, err := store.prepareFindingPass(ctx, result, fakeGHThreads(), "reviewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry := input.Registry.byID("F1"); entry == nil || !entry.declined() {
+		t.Errorf("manually resolved finding = %+v, want excluded finding", entry)
+	}
+}
+
+func TestControllerDefersRejectedFixReplyAfterNewArgument(t *testing.T) {
+	for _, author := range []string{"human", "reviewer"} {
+		t.Run(author, func(t *testing.T) {
+			cfg, pr, store, _ := rejectedFixPublicationFixture(t)
+			t.Setenv("REVIEWCTL_FAKE_HUMAN_REPLY_AFTER_REPLY", "1")
+			t.Setenv("REVIEWCTL_FAKE_HUMAN_REPLY_AUTHOR", author)
+			result := ProcessAttempt(context.Background(), cfg, store, pr)
+			threads := fakeGHThreads()
+			if !result.Success || len(result.DiscussionOutcomes) != 0 || len(threads) != 1 ||
+				threads[0].IsResolved || len(threads[0].Comments) != 4 {
+				t.Errorf("new argument during delivery = %+v, threads=%+v; want an open thread and deferred assessment", result, threads)
+			}
+			input, err := store.prepareFindingPass(context.Background(), result, threads, "reviewer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if keys := input.Registry.byID("F1").ReportedDiscrepancies; len(keys) != 0 {
+				t.Errorf("delivered explanations = %v, want no acknowledgement of a superseded assessment", keys)
+			}
+		})
+	}
+}
+
 func TestControllerPreservesManualClosureBeforeSilentResolveRetry(t *testing.T) {
 	cfg, pr, store, temp := publicationFixture(t)
 	ctx := context.Background()

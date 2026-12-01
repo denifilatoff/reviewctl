@@ -104,6 +104,9 @@ accepted it.
 ReviewCTL links existing open findings to their original discussions. It closes an owned discussion after a verified
 fix without posting a confirmation reply and records the evidence and verification SHA locally. If a finding regresses,
 ReviewCTL can reopen a discussion that it closed and reply with the regression evidence.
+When a fix is not accepted, ReviewCTL replies in the existing open thread with the remaining problem and why the fix
+does not address it. It records the explanation's evidence and the discussion comments it assessed. Unchanged evidence
+and reworded reasons do not generate repeated replies; new arguments, edited replies, or new relevant fix evidence can.
 A manual resolution declines the finding, with or without a reply. Later rounds skip it. ReviewCTL also
 respects resolved threads whose closure origin is unknown. The registry retains earlier evidence and IDs.
 Reviewers receive the text and replies of declined discussions, including legacy threads and other reviewers' resolved
