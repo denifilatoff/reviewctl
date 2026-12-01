@@ -31,10 +31,10 @@ func TestControllerReopensResolvedDiscussion(t *testing.T) {
 		t.Fatalf("ProcessAttempt(reopen resolved discussion) = %+v, want successful review", result)
 	}
 	current := fakeGHThreads()
-	if len(current) != 1 || current[0].IsResolved || len(current[0].Comments) != 3 {
-		t.Fatalf("reopened discussion = %+v, want open with a fix reply and a regression reply", current)
+	if len(current) != 1 || current[0].IsResolved || len(current[0].Comments) != 2 {
+		t.Fatalf("reopened discussion = %+v, want open with only a regression reply", current)
 	}
-	reply := current[0].Comments[2]
+	reply := current[0].Comments[1]
 	if reply.Author != "reviewer" || reply.ReplyToID != 1 ||
 		!strings.HasPrefix(reply.Body, "F1 reproduced at `"+result.HeadSHA+"`.") ||
 		!strings.Contains(reply.Body, "<!-- reviewctl:discussion:") {
@@ -73,22 +73,59 @@ func TestControllerSynchronizesOwnedThreadsIndependently(t *testing.T) {
 			}
 			continue
 		}
-		if !thread.IsResolved || len(thread.Comments) != 2 {
-			t.Errorf("owned discussion outcome = %+v, want resolved with one reply", thread)
-			continue
+		if !thread.IsResolved || len(thread.Comments) != 1 || thread.Comments[0] != threads[i].Comments[0] {
+			t.Errorf("owned discussion outcome = %+v, want resolved with the original comment unchanged", thread)
 		}
-		if reply := thread.Comments[1]; reply.ReplyToID != threads[i].Comments[0].DatabaseID || reply.Author != "reviewer" {
-			t.Errorf("reply addressed incorrectly: %+v", reply)
-		}
+	}
+	if attempts := readTestCounter(filepath.Join(temp, "published.reply-attempts")); attempts != 0 {
+		t.Errorf("reply POST attempts for verified fixes = %d, want 0", attempts)
+	}
+}
+
+func TestControllerPreservesManualClosureBeforeSilentResolveRetry(t *testing.T) {
+	cfg, pr, store, temp := publicationFixture(t)
+	ctx := context.Background()
+	t.Setenv("REVIEWCTL_FAKE_OWNED_DISCUSSION", "1")
+	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "resolved")
+	t.Setenv("REVIEWCTL_FAKE_LOST_POST_RESPONSE", "1")
+	first := ProcessAttempt(ctx, cfg, store, pr)
+	if first.Success || first.ErrorCode != "publication_failed" {
+		t.Fatalf("interrupted review = %+v, want a recoverable publication failure", first)
+	}
+	if err := store.Finish(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	threads := fakeGHThreads()
+	threads[0].IsResolved, threads[0].ResolvedBy = true, "reviewer"
+	raw, err := json.Marshal(threads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(temp, "published.threads.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	result := ProcessAttempt(ctx, cfg, store, pr)
+	if !result.Success || !result.Recovered || len(result.DiscussionOutcomes) != 0 {
+		t.Fatalf("retry after manual closure = %+v, want recovery without claiming the closure", result)
+	}
+	input, err := store.prepareFindingPass(ctx, result, fakeGHThreads(), "reviewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := input.Registry.byID("F1")
+	if entry == nil || !entry.declined() || entry.Thread.ClosedByController {
+		t.Errorf("finding after manual closure = %+v, want a declined finding without controller provenance", entry)
+	}
+	if attempts := readTestCounter(filepath.Join(temp, "published.reply-attempts")); attempts != 0 {
+		t.Errorf("reply POST attempts after manual closure = %d, want 0", attempts)
 	}
 }
 
 func TestControllerReassessesRejectedDiscussionReply(t *testing.T) {
 	for _, status := range []string{"400", "422"} {
 		t.Run(status, func(t *testing.T) {
-			cfg, pr, store, temp := publicationFixture(t)
-			t.Setenv("REVIEWCTL_FAKE_OWNED_DISCUSSION", "1")
-			t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "resolved_with_reply")
+			cfg, pr, store, temp := regressionPublicationFixture(t)
+			t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "open_with_reply")
 			t.Setenv("REVIEWCTL_FAKE_REJECT_REPLY", "1")
 			t.Setenv("REVIEWCTL_FAKE_REPLY_STATUS", status)
 			ctx := context.Background()
@@ -124,9 +161,8 @@ func TestControllerReassessesRejectedDiscussionReply(t *testing.T) {
 }
 
 func TestControllerRecoversReplyDespiteValidationErrorResponse(t *testing.T) {
-	cfg, pr, store, temp := publicationFixture(t)
-	t.Setenv("REVIEWCTL_FAKE_OWNED_DISCUSSION", "1")
-	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "resolved_with_reply")
+	cfg, pr, store, temp := regressionPublicationFixture(t)
+	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "open_with_reply")
 	t.Setenv("REVIEWCTL_FAKE_REJECT_REPLY_AFTER_CREATE", "1")
 	ctx := context.Background()
 	first := ProcessAttempt(ctx, cfg, store, pr)
@@ -148,9 +184,8 @@ func TestControllerRecoversReplyDespiteValidationErrorResponse(t *testing.T) {
 }
 
 func TestControllerRetainsRejectedReplyWhenReadbackFails(t *testing.T) {
-	cfg, pr, store, temp := publicationFixture(t)
-	t.Setenv("REVIEWCTL_FAKE_OWNED_DISCUSSION", "1")
-	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "resolved_with_reply")
+	cfg, pr, store, temp := regressionPublicationFixture(t)
+	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "open_with_reply")
 	t.Setenv("REVIEWCTL_FAKE_REJECT_REPLY", "1")
 	t.Setenv("REVIEWCTL_FAKE_REPLY_READBACK_FAILURE", "1")
 	ctx := context.Background()

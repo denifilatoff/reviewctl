@@ -100,7 +100,8 @@ has its own publication marker, so a new round on the same commit can publish a 
 accepted it.
 
 ReviewCTL links existing open findings to their original discussions. It closes an owned discussion after a verified
-fix and records the fix's verification SHA. If a finding regresses, ReviewCTL can reopen a discussion that it closed.
+fix without posting a confirmation reply and records the evidence and verification SHA locally. If a finding regresses,
+ReviewCTL can reopen a discussion that it closed and reply with the regression evidence.
 A manual resolution declines the finding, with or without a reply. Later rounds skip it. ReviewCTL also
 respects resolved threads whose closure origin is unknown. The registry retains earlier evidence and IDs.
 Reviewers receive the text and replies of declined discussions, including legacy threads and other reviewers' resolved

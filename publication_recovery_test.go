@@ -193,24 +193,22 @@ func TestControllerRecoversSecondSameHeadRoundAfterRestart(t *testing.T) {
 	}
 }
 
-func TestControllerKeepsDiscussionOpenAfterInterveningReply(t *testing.T) {
-	cfg, pr, store, _ := publicationFixture(t)
-	t.Setenv("REVIEWCTL_FAKE_OWNED_DISCUSSION", "1")
-	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "resolved_with_reply")
+func TestControllerKeepsDiscussionClosedAfterInterveningReply(t *testing.T) {
+	cfg, pr, store, _ := regressionPublicationFixture(t)
+	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "open_with_reply")
 	t.Setenv("REVIEWCTL_FAKE_HUMAN_REPLY_AFTER_REPLY", "1")
 	result := ProcessAttempt(context.Background(), cfg, store, pr)
 	threads := fakeGHThreads()
 	if len(threads) != 1 || len(threads[0].Comments) != 3 {
 		t.Fatalf("discussion after the simulated human reply = %+v, want the original, controller reply, and human objection", threads)
 	}
-	if !result.Success || threads[0].IsResolved || len(result.DiscussionOutcomes) != 0 {
-		t.Errorf("ProcessAttempt(human objection before resolve) = %+v, resolved=%v, want completed publication with the thread open", result, threads[0].IsResolved)
+	if !result.Success || !threads[0].IsResolved || len(result.DiscussionOutcomes) != 0 {
+		t.Errorf("ProcessAttempt(human objection before reopen) = %+v, resolved=%v, want completed publication with the thread closed", result, threads[0].IsResolved)
 	}
 }
 
 func TestControllerRetiresMissingReviewForNewHead(t *testing.T) {
-	cfg, pr, store, temp := publicationFixture(t)
-	t.Setenv("REVIEWCTL_FAKE_OWNED_DISCUSSION", "1")
+	cfg, pr, store, temp := regressionPublicationFixture(t)
 	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "preserved")
 	ctx := context.Background()
 	first := ProcessAttempt(ctx, cfg, store, pr)
@@ -221,7 +219,7 @@ func TestControllerRetiresMissingReviewForNewHead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "resolved_with_reply")
+	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "open_with_reply")
 	t.Setenv("REVIEWCTL_FAKE_LOST_REPLY_RESPONSE", "1")
 	second := ProcessAttempt(ctx, cfg, store, pr)
 	if second.Success || second.ErrorCode != "publication_failed" {
@@ -293,16 +291,15 @@ func TestControllerPublishesNewGeneralFindingInSameHeadRound(t *testing.T) {
 }
 
 func TestControllerCompletesVerifiedThreadActionAfterReplyHeadChange(t *testing.T) {
-	cfg, pr, store, _ := publicationFixture(t)
-	t.Setenv("REVIEWCTL_FAKE_OWNED_DISCUSSION", "1")
-	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "resolved_with_reply")
+	cfg, pr, store, _ := regressionPublicationFixture(t)
+	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "open_with_reply")
 	t.Setenv("REVIEWCTL_FAKE_HEAD_AFTER_REPLY", "1")
 	result := ProcessAttempt(context.Background(), cfg, store, pr)
 	threads := fakeGHThreads()
 	if len(threads) != 1 || len(threads[0].Comments) != 2 {
 		t.Fatalf("discussion after reply = %+v, want the original and controller reply", threads)
 	}
-	if !result.Success || result.ObservedHeadSHA == "" || result.ObservedHeadSHA == result.HeadSHA || !threads[0].IsResolved {
+	if !result.Success || result.ObservedHeadSHA == "" || result.ObservedHeadSHA == result.HeadSHA || threads[0].IsResolved {
 		t.Errorf("ProcessAttempt(push after reply) = %+v, resolved=%v, want completed action on the verified commit and a follow-up head", result, threads[0].IsResolved)
 	}
 }

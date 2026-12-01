@@ -198,15 +198,16 @@ func TestFindingThreadDecisionsPreserveHumanClosureAndReopenControllerClosure(t 
 	if err := store.recordFindingPass(ctx, attempt, input, report, &draft); err != nil {
 		t.Fatal(err)
 	}
-	if len(draft.Discussions) != 1 || draft.Discussions[0].VerifiedSHA != "verified-fix" {
-		t.Fatalf("fixed actions = %+v, want a single action with the original verification SHA", draft.Discussions)
+	if len(draft.Discussions) != 1 || draft.Discussions[0].VerifiedSHA != "verified-fix" ||
+		draft.Discussions[0].Action != "resolved" || draft.Discussions[0].Body != "" {
+		t.Fatalf("fixed actions = %+v, want silent resolution with the original verification SHA", draft.Discussions)
 	}
 	threads[0].IsResolved, threads[0].ResolvedBy = true, "reviewer"
 	threads[1].IsResolved, threads[1].ResolvedBy = true, "author"
 	published := Publication{Attempt: attempt, Draft: draft, Login: "reviewer"}
 	published.Attempt.HeadSHA = "later-publication-head"
 	result := attempt
-	result.DiscussionOutcomes = []DiscussionOutcome{{ThreadID: "controller", Action: "resolved_with_reply", ReplyID: "123"}}
+	result.DiscussionOutcomes = []DiscussionOutcome{{ThreadID: "controller", Action: "resolved"}}
 	if err := store.recordFindingPublication(ctx, published, result, threads); err != nil {
 		t.Fatal(err)
 	}

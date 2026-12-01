@@ -102,7 +102,7 @@ func syncPublicationDiscussions(ctx context.Context, cfg Config, publication Pub
 		if err != nil {
 			return nil, err
 		}
-		if action.FindingID != "" && ((action.Action == "open_with_reply" &&
+		if action.FindingID != "" && ((action.Action == "resolved" && current.IsResolved) || (action.Action == "open_with_reply" &&
 			((current.IsResolved && normalizeGitHubLogin(current.ResolvedBy) != action.ExpectedResolver) ||
 				(!current.IsResolved && replyID == 0))) || (action.Action == "resolved_with_reply" && current.IsResolved &&
 			(replyID == 0 || normalizeGitHubLogin(current.ResolvedBy) != publication.Login))) {

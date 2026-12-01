@@ -152,8 +152,7 @@ func (draft *ReviewDraft) prepareFindingPublication(input FindingPass, registry 
 		action := DiscussionAction{ThreadID: f.Thread.ID, FindingID: f.ID, VerifiedSHA: f.VerifiedSHA}
 		switch {
 		case f.Status == findingFixed && !thread.IsResolved:
-			action.Action = "resolved_with_reply"
-			action.Body = fmt.Sprintf("%s verified fixed at `%s`. %s", f.ID, f.VerifiedSHA, f.Reason)
+			action.Action = "resolved"
 		case f.Status == findingRegression && thread.IsResolved && f.Thread.ClosedByController && f.Thread.ResolvedBy != "":
 			action.Action = "open_with_reply"
 			action.ExpectedResolver = f.Thread.ResolvedBy
@@ -231,8 +230,8 @@ func (s *Store) recordFindingPublication(ctx context.Context, publication Public
 		}
 		current := observeFindingThread(attempt.PullRequest, thread)
 		outcome, found := outcomes[action.ThreadID]
-		if action.Action == "resolved_with_reply" && current.Resolved && current.ResolvedBy == publication.Login &&
-			found && outcome.Action == action.Action && outcome.ReplyID != "" {
+		if current.Resolved && current.ResolvedBy == publication.Login && found && outcome.Action == action.Action &&
+			(action.Action == "resolved" && outcome.ReplyID == "" || action.Action == "resolved_with_reply" && outcome.ReplyID != "") {
 			current.ClosedByController = true
 			current.ClosureVerifiedSHA = action.VerifiedSHA
 		}
