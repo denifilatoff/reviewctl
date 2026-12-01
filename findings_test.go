@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -114,6 +115,67 @@ func TestLegacyFindingsMigrateOnlyManagedOpenThreads(t *testing.T) {
 	}
 }
 
+func TestFindingSnapshotIncludesDeclinedDiscussionContext(t *testing.T) {
+	store := openTestStore(t)
+	attempt := findingTestAttempt(t, 1, 1, "head")
+	marker := reviewMarker(attempt.PullRequest, "historic", "digest")
+	threads := []githubReviewThread{
+		{ID: "legacy", IsResolved: true, ResolvedBy: "author", Comments: []githubReviewComment{
+			{DatabaseID: 11, Author: "reviewer", Body: "Support first-install dry runs.", ReviewBody: marker},
+			{DatabaseID: 12, Author: "author", Body: "First-install dry runs are outside this PR's scope."},
+		}},
+		{ID: "unregistered-marker", IsResolved: true, Comments: []githubReviewComment{
+			{DatabaseID: 21, Author: "reviewer", Body: "Check mirror redirects.\n\n" + findingMarker("F8"), ReviewBody: marker},
+		}},
+		{ID: "other-reviewer", IsResolved: true, ResolvedBy: "author", Comments: []githubReviewComment{
+			{DatabaseID: 31, Author: "teammate", Body: "Support multiple networks."},
+			{DatabaseID: 32, Author: "author", Body: "Only single-network callers are supported."},
+		}},
+		{ID: "manual", IsResolved: true, Comments: []githubReviewComment{
+			{DatabaseID: 41, Author: "reviewer", Body: "Rename this option."},
+		}},
+		{ID: "open", Comments: []githubReviewComment{
+			{DatabaseID: 51, Author: "reviewer", Body: "Unrelated open defect.", ReviewBody: marker},
+		}},
+		{ID: "empty", IsResolved: true},
+	}
+	input, err := store.prepareFindingPass(context.Background(), attempt, threads, "reviewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "findings.json")
+	if _, err := input.instruction(path); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot struct {
+		DeclinedDiscussions map[string][]map[string]string `json:"declined_discussions"`
+	}
+	if err := json.Unmarshal(raw, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]map[string]string{
+		attempt.URL + "#discussion_r11": {
+			{"author": "reviewer", "body": "Support first-install dry runs."},
+			{"author": "author", "body": "First-install dry runs are outside this PR's scope."},
+		},
+		attempt.URL + "#discussion_r21": {
+			{"author": "reviewer", "body": "Check mirror redirects.\n\n" + findingMarker("F8")},
+		},
+		attempt.URL + "#discussion_r31": {
+			{"author": "teammate", "body": "Support multiple networks."},
+			{"author": "author", "body": "Only single-network callers are supported."},
+		},
+		attempt.URL + "#discussion_r41": {{"author": "reviewer", "body": "Rename this option."}},
+	}
+	if !reflect.DeepEqual(snapshot.DeclinedDiscussions, want) {
+		t.Errorf("serialized declined discussions = %#v, want %#v", snapshot.DeclinedDiscussions, want)
+	}
+}
+
 func TestFindingThreadDecisionsPreserveHumanClosureAndReopenControllerClosure(t *testing.T) {
 	ctx := context.Background()
 	store := openTestStore(t)
@@ -136,15 +198,16 @@ func TestFindingThreadDecisionsPreserveHumanClosureAndReopenControllerClosure(t 
 	if err := store.recordFindingPass(ctx, attempt, input, report, &draft); err != nil {
 		t.Fatal(err)
 	}
-	if len(draft.Discussions) != 1 || draft.Discussions[0].VerifiedSHA != "verified-fix" {
-		t.Fatalf("fixed actions = %+v, want a single action with the original verification SHA", draft.Discussions)
+	if len(draft.Discussions) != 1 || draft.Discussions[0].VerifiedSHA != "verified-fix" ||
+		draft.Discussions[0].Action != "resolved" || draft.Discussions[0].Body != "" {
+		t.Fatalf("fixed actions = %+v, want silent resolution with the original verification SHA", draft.Discussions)
 	}
 	threads[0].IsResolved, threads[0].ResolvedBy = true, "reviewer"
 	threads[1].IsResolved, threads[1].ResolvedBy = true, "author"
 	published := Publication{Attempt: attempt, Draft: draft, Login: "reviewer"}
 	published.Attempt.HeadSHA = "later-publication-head"
 	result := attempt
-	result.DiscussionOutcomes = []DiscussionOutcome{{ThreadID: "controller", Action: "resolved_with_reply", ReplyID: "123"}}
+	result.DiscussionOutcomes = []DiscussionOutcome{{ThreadID: "controller", Action: "resolved"}}
 	if err := store.recordFindingPublication(ctx, published, result, threads); err != nil {
 		t.Fatal(err)
 	}
@@ -155,6 +218,12 @@ func TestFindingThreadDecisionsPreserveHumanClosureAndReopenControllerClosure(t 
 	}
 	if closure := input.Registry.byID("F1").Thread; !closure.ClosedByController || closure.ClosureVerifiedSHA != "verified-fix" {
 		t.Errorf("controller closure = %+v, want the verified fix SHA", closure)
+	}
+	wantDeclined := map[string][]findingDiscussionComment{
+		attempt.URL + "#discussion_r22": {{Author: "reviewer", Body: "Second issue"}},
+	}
+	if !reflect.DeepEqual(input.DeclinedDiscussions, wantDeclined) {
+		t.Errorf("declined discussions = %#v, want only the human closure %#v", input.DeclinedDiscussions, wantDeclined)
 	}
 	writeFindingTestReport(t, report, attempt, `[]`, `[]`)
 	draft = findingTestDraft(

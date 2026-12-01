@@ -281,9 +281,11 @@ finding status and recorded closure provenance. `discussion_changed` keeps the P
 human comments or state changes invalidate a saved action.
 
 Before posting a new review, ReviewCTL validates the discussion snapshot used for its assessment. Discussion writes
-use fresh thread reads under the authenticated GitHub login. The controller checks posted replies before resolving or
-reopening threads and defers actions invalidated by new human replies. It verifies the completed actions in a full
-final readback. The registry stores each verified closure with the fix SHA.
+use fresh thread reads under the authenticated GitHub login. Verified fixes resolve threads without a reply; reopening
+a verified regression includes a reply with its evidence. The controller checks posted replies before reopening and
+defers actions invalidated by new human replies. It verifies completed actions in a full final readback. The registry
+stores each verified closure with the fix SHA. A thread already resolved before a silent resolve attempt is deferred:
+without a reply marker, a retry cannot distinguish a lost resolve response from a human closing the thread.
 
 The trust policy assumes one trusted user account on one trusted laptop. It does not defend against another process
 running as that user or prove who authored every commit in a trusted pull request.

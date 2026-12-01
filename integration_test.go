@@ -952,7 +952,7 @@ repositories:
 		"XDG_CONFIG_HOME="+configHome,
 		"XDG_STATE_HOME="+stateHome,
 		"REVIEWCTL_FAKE_STATE="+filepath.Join(temp, "published"),
-		"REVIEWCTL_EXPECT_REVIEW_GRADE=full",
+		"REVIEWCTL_EXPECT_REVIEW_GRADE=default",
 		"REVIEWCTL_FAKE_GIT_STATE="+filepath.Join(temp, "git-fetch"),
 	)
 

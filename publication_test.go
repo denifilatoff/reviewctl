@@ -38,6 +38,35 @@ func publicationFixture(t *testing.T) (Config, PullRequest, *Store, string) {
 	return cfg, pr, openTestStore(t), temp
 }
 
+func regressionPublicationFixture(t *testing.T) (Config, PullRequest, *Store, string) {
+	t.Helper()
+	cfg, pr, store, temp := publicationFixture(t)
+	t.Setenv("REVIEWCTL_FAKE_OWNED_DISCUSSION", "1")
+	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "open_with_reply")
+	threads := fakeGHThreads()
+	threads[0].IsResolved, threads[0].ResolvedBy = true, "reviewer"
+	state := observeFindingThread(pr, threads[0])
+	state.ClosedByController, state.ClosureVerifiedSHA = true, "verified-fix"
+	registry := findingRegistry{}
+	entry := registry.add(threads[0].Comments[0].Body, &state)
+	entry.Status, entry.VerifiedSHA = findingFixed, "verified-fix"
+	raw, err := json.Marshal(registry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec(`INSERT INTO finding_registries(pr_url, payload) VALUES(?, ?)`, pr.URL, raw); err != nil {
+		t.Fatal(err)
+	}
+	raw, err = json.Marshal(threads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(temp, "published.threads.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return cfg, pr, store, temp
+}
+
 func TestControllerPublishesSignedDraft(t *testing.T) {
 	cfg, pr, store, temp := publicationFixture(t)
 	t.Setenv("REVIEWCTL_FAKE_INLINE_COMMENT", "1")
@@ -144,10 +173,9 @@ func TestControllerRejectsDraftForAnotherCommit(t *testing.T) {
 }
 
 func TestControllerRecoversLostDiscussionReplyResponse(t *testing.T) {
-	cfg, pr, store, temp := publicationFixture(t)
+	cfg, pr, store, temp := regressionPublicationFixture(t)
 	t.Setenv("REVIEWCTL_FAKE_GRAPHQL_PAGE_SIZE", "1")
-	t.Setenv("REVIEWCTL_FAKE_OWNED_DISCUSSION", "1")
-	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "resolved_with_reply")
+	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "open_with_reply")
 	t.Setenv("REVIEWCTL_FAKE_LOST_REPLY_RESPONSE", "1")
 	ctx := context.Background()
 	first := ProcessAttempt(ctx, cfg, store, pr)
@@ -164,7 +192,7 @@ func TestControllerRecoversLostDiscussionReplyResponse(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(temp, "published.threads.json"))
 	var threads []githubReviewThread
 	if err != nil || json.Unmarshal(data, &threads) != nil || len(threads) != 1 ||
-		!threads[0].IsResolved || len(threads[0].Comments) != 2 {
+		threads[0].IsResolved || len(threads[0].Comments) != 2 {
 		t.Fatalf("discussion readback = %s, %v", data, err)
 	}
 	calls, err := os.ReadFile(filepath.Join(temp, "codex-calls"))
@@ -205,9 +233,8 @@ func TestControllerRejectsForeignReviewDuringRecovery(t *testing.T) {
 }
 
 func TestControllerReassessesDiscussionAfterHumanReply(t *testing.T) {
-	cfg, pr, store, temp := publicationFixture(t)
-	t.Setenv("REVIEWCTL_FAKE_OWNED_DISCUSSION", "1")
-	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "resolved_with_reply")
+	cfg, pr, store, temp := regressionPublicationFixture(t)
+	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "open_with_reply")
 	t.Setenv("REVIEWCTL_FAKE_LOST_REPLY_RESPONSE", "1")
 	ctx := context.Background()
 	first := ProcessAttempt(ctx, cfg, store, pr)
@@ -244,15 +271,14 @@ func TestControllerReassessesDiscussionAfterHumanReply(t *testing.T) {
 		t.Fatalf("stale discussion plan retained: %d, %v", pending, err)
 	}
 	data, err = os.ReadFile(file)
-	if err != nil || json.Unmarshal(data, &threads) != nil || threads[0].IsResolved || len(threads[0].Comments) != 3 {
+	if err != nil || json.Unmarshal(data, &threads) != nil || !threads[0].IsResolved || len(threads[0].Comments) != 3 {
 		t.Fatalf("human discussion was changed: %s, %v", data, err)
 	}
 }
 
 func TestControllerKeepsHumanResolutionDuringReplyRetry(t *testing.T) {
-	cfg, pr, store, temp := publicationFixture(t)
-	t.Setenv("REVIEWCTL_FAKE_OWNED_DISCUSSION", "1")
-	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "resolved_with_reply")
+	cfg, pr, store, temp := regressionPublicationFixture(t)
+	t.Setenv("REVIEWCTL_FAKE_DISCUSSION_ACTION", "open_with_reply")
 	t.Setenv("REVIEWCTL_FAKE_LOST_REPLY_RESPONSE", "1")
 	ctx := context.Background()
 	first := ProcessAttempt(ctx, cfg, store, pr)

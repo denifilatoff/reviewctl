@@ -28,8 +28,8 @@ its next poll and accepts them from accounts in the configured `trusted_authors`
 ReviewCTL assigns each finding an ID such as `F3`. The number belongs to that finding for the life of the PR,
 across commits and review rounds. Existing open ReviewCTL threads are linked to their IDs on migration.
 
-Each new round checks the current PR diff and the open findings. When ReviewCTL verifies a fix, it replies in its
-thread, records the commit where it verified the fix, and resolves the conversation. If later changes bring the
+Each new round checks the current PR diff and the open findings. When ReviewCTL verifies a fix, it resolves the
+conversation without adding a reply and records the verification evidence and commit locally. If later changes bring the
 same defect back, ReviewCTL can reopen a thread it previously closed and keep the same finding ID.
 
 ## Install
