@@ -52,11 +52,17 @@ GitHub logins may reach Codex.
 
 ## Model and review cost
 
-ReviewCTL runs every review with `gpt-6.2-sol`, `high` reasoning effort, and the `full` grade. The locked skill assigns
-one native subagent per applicable review axis and uses separate measurement and verification subagents as needed.
+ReviewCTL runs every review with `gpt-6.2-sol`, `high` reasoning effort, and the `default` grade. Reviewers cover the six
+highest-priority applicable axes: three individually and three with one combined reviewer, at most four axis reviewers.
+Fewer applicable axes need fewer reviewers. Measurement and independent verification use separate subagents as needed.
 When the skill reports a material coverage gap, the attempt fails with `receipt_invalid` and stays queued.
 Legacy `model` and `reasoning_effort` keys remain accepted for compatibility and have no effect on review launches.
 History records the requested model and effort and the values from session logs.
+
+ReviewCTL asks reviewers to focus new findings on concrete consequences and omit cosmetic nits, personal preferences,
+optional refactors, and speculative hardening. Questions must help establish a material defect. Feedback uses a calm,
+collegial tone and explains the condition, consequence, and practical remedy. Independent verification, severity rules,
+and handling of prior findings still apply.
 
 Install [ccusage](https://ccusage.com/guide/) version 20.0.19 or newer within 20.x and put it on the same `PATH` as
 `reviewctl`. Cost estimation uses `ccusage codex session --json --no-offline`, with only the review's session logs
@@ -97,6 +103,9 @@ ReviewCTL links existing open findings to their original discussions. It closes 
 fix and records the fix's verification SHA. If a finding regresses, ReviewCTL can reopen a discussion that it closed.
 A manual resolution declines the finding, with or without a reply. Later rounds skip it. ReviewCTL also
 respects resolved threads whose closure origin is unknown. The registry retains earlier evidence and IDs.
+Reviewers receive the text and replies of declined discussions, including legacy threads and other reviewers' resolved
+threads. They compare new candidates by meaning and respect agreed scope limits across the PR. Rewording a declined
+concern or moving it to another line does not make it a new finding; an independent defect can still be reported.
 
 `draft_rejected` means GitHub returned a request validation error and readback confirmed that the review or discussion
 reply was not created. ReviewCTL retires that plan and supplies the validation error to the next Codex attempt for

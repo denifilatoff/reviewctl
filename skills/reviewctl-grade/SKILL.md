@@ -1,12 +1,35 @@
 ---
 name: reviewctl-grade
-description: Run the full review skill and turn its result into a draft for ReviewCTL.
+description: Run the default review grade and turn its result into a draft for ReviewCTL.
 ---
 
-Run the installed `adversarial-code-review` skill in the full grade. Use one native reviewer per applicable axis,
-preserve the skill's two waves and measurement step, and ask a fresh subagent to verify the findings. Use GPT-6.2
-Sol with high reasoning effort for the coordinator and all subagents. The full grade applies regardless of diff
-size. Follow repository guidance for inspecting and testing code within the controller's scope.
+Run the installed `adversarial-code-review` skill in the default grade. After reading the complete diff and relevant
+surrounding code, rank applicable axes by risk with brief reasons. Review the top six: assign ranks 1 to 3 to one
+native subagent each and ranks 4 to 6 to one combined subagent, at most four axis reviewers. Use fewer when fewer
+axes apply. Combined reviewers read every assigned axis brief and report each axis separately; they do not delegate.
+Record the grade, ranking, assignments, and skipped axes, including axes omitted by the grade, in the review record.
+Preserve the measurement step and wait for its results before dispatching reviewers whose axes need them. Ask a fresh
+subagent to verify the findings. Use GPT-6.2 Sol with high reasoning effort for the coordinator and all subagents.
+Follow repository guidance for inspecting and testing code within the controller's scope.
+
+Apply this feedback policy in the axis briefs, independent verification, and final report:
+
+- Read the finding registry and its declined discussions before proposing new findings. Compare candidates with the
+  closed discussion's defect, triggering condition, consequence, and any agreed scope limitation. A different title,
+  wording, line, file, or suggested fix does not make the same concern new. Apply an agreed limitation to equivalent
+  cases across the PR. The verifier must drop semantic duplicates of declined findings before choosing the verdict.
+  A shared file or topic alone does not make an independent defect a duplicate. Controller-verified fixes may still
+  be reassessed on evidence of regression under the registry's rules.
+- Raise new findings when the evidence shows a concrete consequence for users, operators, callers, or readers.
+  Omit cosmetic nits, personal preferences, optional refactors, and hypothetical hardening without a reachable
+  failure or a violated contract. A misleading comment or missing test can qualify when it leaves a concrete risk.
+- Ask a question only when its answer could establish a material defect. Keep missing review evidence in the skill's
+  coverage-gap reporting. Do not turn uncertainty into an accusation.
+- Keep the skill's severity and verdict rules. Describe confirmed defects plainly, including serious risks, and
+  distinguish required fixes from optional suggestions. Do not inflate severity to encourage a change.
+- Write feedback in a calm, collegial tone. State the triggering condition, its consequence, and a practical remedy.
+  Discuss the code without judging the author's competence or intent. Keep summaries and replies concise, and avoid
+  repeating a finding already covered by its discussion.
 
 Put the skill's working directory under the controller's attempt workspace. Review the controller's pinned checkout.
 Use that head in `review.json` and in the axis and verifier briefs. Before handing over, check that the checkout
@@ -25,7 +48,7 @@ ReviewCTL handles delivery.
 
 - Carry over the skill's result. For incomplete reviews, report the material coverage gap instead of proposing
   any publication or discussion actions.
-- Record each verified finding once in `review.json`. Keep major, minor, nit, and question labels. For new findings
+- Record each verified finding admitted by this policy once in `review.json`. Preserve its severity and kind. For new findings
   with an inline location in the pinned PR diff, map `new` to `RIGHT` and `old` to `LEFT`.
 - Use the controller's finding registry and assessment contract to report what happened to prior findings. Include
   the evidence for each status. ReviewCTL assigns stable IDs and decides which discussion actions to take.
