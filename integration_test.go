@@ -1637,6 +1637,9 @@ func helperGit(args []string) {
 }
 
 func helperGH(args []string) {
+	if helperFindingIssueGH(args) {
+		return
+	}
 	state := os.Getenv("REVIEWCTL_FAKE_STATE")
 	if len(args) >= 4 && args[0] == "api" && args[1] == "--method" && args[2] == "POST" && strings.HasSuffix(args[3], "/reviews") {
 		data, err := io.ReadAll(os.Stdin)
@@ -1835,6 +1838,10 @@ func helperGH(args []string) {
 			if target < 0 {
 				os.Exit(76)
 			}
+			if os.Getenv("REVIEWCTL_FAKE_RESOLVE_FAILURE") != "" {
+				fmt.Print(`{"errors":[{"message":"Insufficient permission to resolve the review thread"}]}`)
+				return
+			}
 			threads[target].IsResolved = !strings.Contains(request.Query, "unresolveReviewThread")
 			threads[target].ResolvedBy = ""
 			if threads[target].IsResolved {
@@ -1845,6 +1852,9 @@ func helperGH(args []string) {
 			}
 			data, _ := json.Marshal(threads)
 			if os.WriteFile(state+".threads.json", data, 0o600) != nil {
+				os.Exit(76)
+			}
+			if os.Getenv("REVIEWCTL_FAKE_LOST_RESOLVE_RESPONSE") != "" {
 				os.Exit(76)
 			}
 			fmt.Print(`{"data":{}}`)
@@ -2204,6 +2214,9 @@ func helperAPM(args []string) {
 }
 
 func helperCodex(args []string) {
+	if helperFindingIntentCodex(args) {
+		return
+	}
 	if len(args) == 2 && args[0] == "login" && args[1] == "status" {
 		appendDoctorCodexCall("login")
 		if os.Getenv("REVIEWCTL_FAKE_DOCTOR_CODEX_FAIL") != "" {

@@ -121,6 +121,7 @@ func OpenStore(path string) (*Store, error) {
 		)`,
 		findingRegistryTable,
 		findingPassesTable,
+		findingReplyDecisionsTable,
 		`CREATE TABLE IF NOT EXISTS pull_request_baselines (
 			provider TEXT NOT NULL,
 			repository TEXT NOT NULL,

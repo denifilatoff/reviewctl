@@ -23,6 +23,34 @@ its next poll and accepts them from accounts in the configured `trusted_authors`
 | `/reviewctl resume` | Resumes automation and handles pending pushes, replies or a saved review. With nothing pending, it waits for the next change. |
 | `/reviewctl review` | Requests one full review of the current PR, even on the same commit. During a pause, it permits one review and leaves the PR paused afterward. |
 
+### Move a finding to a separate issue
+
+Reply in the finding's open ReviewCTL thread with a request such as "Please create a separate ticket for this finding
+and close this discussion." No special command or exact wording is required. ReviewCTL interprets the request in its
+discussion context and accepts it from human accounts in `trusted_authors`. A tentative suggestion such as "Maybe this
+should be a separate ticket?" gets a clarification question. Confirm in the same thread to authorize the transfer.
+Ordinary code arguments, quoted requests, bot replies, and other reviewers' threads do not authorize a transfer.
+Each requested finding gets its own issue with the original finding text and links to the PR, discussion, and request.
+ReviewCTL posts the issue link before resolving the thread. Transferred findings stay excluded from later reviews of
+that PR, even if the thread is reopened. A transfer does not mark the defect as fixed or close the new issue.
+
+Interpretation uses a separate Codex call with the configured model and reasoning effort, within `attempt_timeout`.
+It works during a pause and does not start a code review. Decisions and their available usage/cost data are saved locally
+so unchanged discussions do not repeatedly call the model. If interpretation fails, ReviewCTL reports
+`finding_intent_failed`, leaves the thread open, and retries on a later poll. Codex must support `--output-schema`,
+`--ignore-user-config`, `--ignore-rules`, and the `read-only` sandbox. The interpreter receives discussion text and has
+no configured MCP servers; the controller owns GitHub writes. PR conversation requests are not interpreted as transfers.
+
+ReviewCTL uses an enabled `Bug` issue type, then `Task` if `Bug` is unavailable. If neither is available, it uses an
+existing `bug` label and says so in the thread. The GitHub account needs permission to create issues, set that
+classification, reply to review comments, and resolve threads. If classification cannot be read or verified, or no
+matching type or label exists, the transfer stops with `issue_transfer_failed` and leaves the thread open.
+
+Interrupted transfers reuse the saved issue and recover its link reply before closing the thread. If creation returns
+an uncertain result, ReviewCTL checks GitHub for its issue marker before trying anything else. If it finds no matching
+issue, it reports `issue creation is uncertain` and leaves the thread open. Check the repository's issues first; ask
+again in the thread only after confirming that no issue was created. This permits another creation attempt.
+
 ### Finding IDs and automatic resolution
 
 ReviewCTL assigns each finding an ID such as `F3`. The number belongs to that finding for the life of the PR,

@@ -155,6 +155,9 @@ func (draft *ReviewDraft) prepareFindingPublication(input FindingPass, registry 
 	var notes []string
 	for i := range registry.Findings {
 		f := &registry.Findings[i]
+		if f.IssueTransfer != nil && f.IssueTransfer.Completed {
+			continue
+		}
 		if f.Thread == nil {
 			if f.Announced || (f.Status != findingOpen && f.Status != findingRegression) {
 				continue
