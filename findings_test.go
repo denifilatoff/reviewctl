@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -79,6 +80,119 @@ func TestFindingPassReusesAllocatedIDsAcrossRestart(t *testing.T) {
 	}
 	if len(saved.Previous) != 1 || saved.Previous[0].ID != "F1" {
 		t.Errorf("previous finding references = %+v, want F1", saved.Previous)
+	}
+}
+
+func TestFindingReassessmentPublishesOnlyUnannouncedComments(t *testing.T) {
+	for _, tc := range []struct {
+		name, state string
+		wantInline  []string
+	}{
+		{"summary finding", `{"id":"F1","title":"Known defect","status":"open","announced":true}`, []string{"F2"}},
+		{"thread finding", `{"id":"F1","title":"Known defect","status":"open","announced":true,"thread":{"id":"owned"}}`, []string{"F2"}},
+		{"unpublished finding", `{"id":"F1","title":"Known defect","status":"open"}`, []string{"F1", "F2"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := openTestStore(t)
+			attempt := findingTestAttempt(t, 2, 1, "updated-head")
+			if _, err := store.db.Exec(`INSERT INTO finding_registries(pr_url, payload) VALUES(?, ?)`,
+				attempt.URL, `{"findings":[`+tc.state+`]}`); err != nil {
+				t.Fatal(err)
+			}
+			ctx := context.Background()
+			input, err := store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			report := filepath.Join(t.TempDir(), "review.json")
+			writeFindingTestReport(t, report, attempt,
+				`[{"id":"F7","title":"Known defect"},{"id":"F9","title":"Independent defect"}]`, `[]`)
+			draft := findingTestDraft(
+				FindingAssessment{KnownID: "F1", ReportID: "F7", Status: findingOpen, Reason: "The fix still misses empty input.", Comment: 1},
+				FindingAssessment{ReportID: "F9", Status: findingOpen, Reason: "The destination is unchecked.", Comment: 2},
+			)
+			draft.Comments = []ReviewComment{
+				{Path: "main.go", Line: 12, Side: "RIGHT", Body: "Known defect."},
+				{Path: "main.go", Line: 20, Side: "RIGHT", Body: "Independent defect."},
+			}
+			if err := store.recordFindingPass(ctx, attempt, input, report, &draft); err != nil {
+				t.Fatalf("recordFindingPass(%s) = %v, want a publishable reassessment", tc.name, err)
+			}
+			if !reflect.DeepEqual(draft.FindingPublication.Inline, tc.wantInline) {
+				t.Errorf("inline finding IDs = %v, want %v", draft.FindingPublication.Inline, tc.wantInline)
+			}
+			wantComments := []ReviewComment{{Path: "main.go", Line: 20, Side: "RIGHT",
+				Body: "**F2** Independent defect.\n\n<!-- reviewctl:finding:F2 -->"}}
+			if len(tc.wantInline) == 2 {
+				wantComments = append([]ReviewComment{{Path: "main.go", Line: 12, Side: "RIGHT",
+					Body: "**F1** Known defect.\n\n<!-- reviewctl:finding:F1 -->"}}, wantComments...)
+			}
+			if !reflect.DeepEqual(draft.Comments, wantComments) {
+				t.Errorf("published comments = %+v, want %+v", draft.Comments, wantComments)
+			}
+			updated, err := store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			known := updated.Registry.byID("F1")
+			if len(updated.Registry.Findings) != 2 || known == nil || known.VerifiedSHA != "updated-head" ||
+				known.Reason != "The fix still misses empty input." || known.Status != findingOpen {
+				t.Errorf("persisted findings = %+v, want F1 reassessed and independent F2 allocated", updated.Registry.Findings)
+			}
+		})
+	}
+}
+
+func TestAnnouncedFindingStillRejectsInvalidCommentAssignments(t *testing.T) {
+	for _, tc := range []struct {
+		name, status, body       string
+		knownComment, newComment int
+		commentCount             int
+	}{
+		{"negative index", findingOpen, "Known defect.", -1, 2, 2},
+		{"index past comments", findingOpen, "Known defect.", 3, 2, 2},
+		{"reused index", findingOpen, "Known defect.", 1, 1, 1},
+		{"settled finding", findingFixed, "Known defect.", 1, 2, 2},
+		{"controller marker", findingOpen, "Known defect. <!-- reviewctl:finding:F1 -->", 1, 2, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := openTestStore(t)
+			attempt := findingTestAttempt(t, 2, 1, "head")
+			if _, err := store.db.Exec(`INSERT INTO finding_registries(pr_url, payload) VALUES(?, ?)`, attempt.URL,
+				`{"findings":[{"id":"F1","title":"Known defect","status":"open","announced":true}]}`); err != nil {
+				t.Fatal(err)
+			}
+			ctx := context.Background()
+			input, err := store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			report := filepath.Join(t.TempDir(), "review.json")
+			writeFindingTestReport(t, report, attempt, `[{"id":"F7","title":"Independent defect"}]`, `[]`)
+			draft := findingTestDraft(
+				FindingAssessment{KnownID: "F1", Status: tc.status, Reason: "Checked the attempted fix.", Comment: tc.knownComment},
+				FindingAssessment{ReportID: "F7", Status: findingOpen, Reason: "The destination is unchecked.", Comment: tc.newComment},
+			)
+			draft.Comments = []ReviewComment{{Body: tc.body}, {Body: "Independent defect."}}
+			draft.Comments = draft.Comments[:tc.commentCount]
+			err = store.recordFindingPass(ctx, attempt, input, report, &draft)
+			var invalid *codedError
+			if !errors.As(err, &invalid) || invalid.code != "receipt_invalid" {
+				t.Errorf("recordFindingPass(%s) = %v, want receipt_invalid", tc.name, err)
+			}
+			var saved int
+			if err := store.db.QueryRow(`SELECT count(*) FROM finding_passes`).Scan(&saved); err != nil || saved != 0 {
+				t.Errorf("saved passes after invalid reassessment = %d, %v; want 0", saved, err)
+			}
+			updated, err := store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			known := updated.Registry.byID("F1")
+			if len(updated.Registry.Findings) != 1 || known == nil || known.Status != findingOpen || known.VerifiedSHA != "" {
+				t.Errorf("registry after invalid reassessment = %+v, want the original unassessed F1", updated.Registry.Findings)
+			}
+		})
 	}
 }
 

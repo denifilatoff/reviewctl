@@ -101,6 +101,11 @@ has its own publication marker, so a new round on the same commit can publish a 
 `publication_failed`, the next `run` resumes the saved round and recovers the existing review when GitHub already
 accepted it.
 
+`receipt_invalid` means the model returned an invalid draft or finding report. The PR stays queued, and the next
+analysis of the same head receives the validation error. Every open finding requires an assessment, including findings
+published only in a review summary. A redundant inline comment for an already published finding is omitted without
+discarding its assessment or independent new findings.
+
 ReviewCTL links existing open findings to their original discussions. It closes an owned discussion after a verified
 fix without posting a confirmation reply and records the evidence and verification SHA locally. If a finding regresses,
 ReviewCTL can reopen a discussion that it closed and reply with the regression evidence.
