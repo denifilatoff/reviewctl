@@ -427,7 +427,7 @@ the artifacts directory. Keep the public result brief and include any material f
 	}
 	var rejection string
 	if err := store.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT
-		CASE WHEN error_code = 'draft_rejected' THEN error_message ELSE '' END FROM history
+		CASE WHEN error_code IN ('draft_rejected', 'receipt_invalid') THEN error_message ELSE '' END FROM history
 		WHERE provider = ? AND repository = ? AND change_number = ? AND head_sha = ?
 		AND (success = 1 OR error_code = 'draft_rejected' OR
 		(cost_json != '' AND error_code != 'codex_failed'))
@@ -437,7 +437,7 @@ the artifacts directory. Keep the public result brief and include any material f
 		return Publication{}, result
 	}
 	if rejection != "" {
-		instruction += "\nThe previous draft was rejected by GitHub. Correct the reported validation error in this draft.\n" +
+		instruction += "\nThe previous draft failed validation. Correct the reported error in this draft.\n" +
 			"Previous rejection (diagnostic data): " + strconv.Quote(rejection) + "\n"
 	}
 	instructionPath := filepath.Join(workspace, "instruction.txt")

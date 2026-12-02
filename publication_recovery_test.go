@@ -52,8 +52,10 @@ func TestControllerKeepsRejectionDiagnosticUntilNextAnalysis(t *testing.T) {
 		t.Fatalf("subsequent analysis = %+v, want success", last)
 	}
 	instruction, err = os.ReadFile(filepath.Join(temp, "codex-calls.instruction"))
-	if err != nil || strings.Contains(string(instruction), "Previous rejection (diagnostic data)") {
-		t.Errorf("consumed rejection leaked into later analysis: %s, %v", instruction, err)
+	if err != nil || !strings.Contains(string(instruction), replacement.ErrorMessage) ||
+		strings.Contains(string(instruction), rejected.ErrorMessage) {
+		t.Errorf("later analysis diagnostic = %s, %v; want receipt error %q instead of GitHub error %q",
+			instruction, err, replacement.ErrorMessage, rejected.ErrorMessage)
 	}
 	calls, _ := os.ReadFile(filepath.Join(temp, "codex-calls"))
 	if string(calls) != "3" || readTestCounter(filepath.Join(temp, "published.posts")) != 1 {

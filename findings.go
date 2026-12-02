@@ -264,7 +264,9 @@ Give every axis reviewer and the independent verifier this snapshot and the decl
 Before accepting any new finding, compare its meaning with declined discussions and their accepted scope limits.
 Changing a title, wording, location, or remedy does not make the same concern new. Apply an accepted scope limit
 to equivalent cases elsewhere in the PR. Keep independent defects distinct even when they concern the same file.
-Assess all remaining open or regressed findings. Revisit controller-verified fixes on evidence of regression.
+Assess all remaining open or regressed findings, including announced findings without a GitHub thread.
+Every such finding requires a known_id assessment even when it is absent from review.json or has no inline position.
+Revisit controller-verified fixes on evidence of regression.
 Respect documented accepted risks.
 Use the locked skill's review.json format. Finding IDs in that file are pass-local until the controller reconciles them.
 In the final controller draft, leave discussions empty. Keep body to one short summary without restating finding text.
@@ -278,9 +280,10 @@ When review.json includes an updated record for a known finding, also include re
 Map every review.json finding to exactly one assessment. Use these statuses: open, fixed, regressed, accepted_risk,
 withdrawn, unable_to_verify. Use fixed only after verification. Use regressed for a verified return of a fixed or
 closed defect. Use accepted_risk only when the discussion documents explicit risk acceptance.
-For an open finding without a GitHub thread, include comment as the 1-based index of its inline comment if the
-finding can be anchored at the reviewed revision. Map each inline comment exactly once. Leave out comment when the
-finding has no valid inline position. Do not duplicate an existing thread with an inline comment.
+Include an inline comment only for an open finding that has no GitHub thread and has not been announced.
+For that finding, set comment to the 1-based index of its inline comment if it has a valid position at this revision.
+Map each inline comment exactly once. Otherwise omit comment and the inline comment, while keeping the assessment.
+An announced finding without a thread was already published in a review summary. Do not publish it again as inline.
 If new evidence materially changes a discrepancy, include evidence_key with a short stable reference to the
 decisive code or reply. Keep the prior key when the evidence has not changed. ReviewCTL assigns IDs and decides
 whether to post, close, or reopen discussions.

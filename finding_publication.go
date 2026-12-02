@@ -58,7 +58,7 @@ func applyFindingAssessments(attempt Attempt, input FindingPass, registry *findi
 			}
 		}
 		if assessment.Comment != 0 {
-			if entry.Thread != nil || entry.Announced || entry.Status != findingOpen ||
+			if entry.Status != findingOpen ||
 				assessment.Comment < 1 || assessment.Comment > len(draft.Comments) || comments[assessment.Comment] {
 				return draft, nil, fmt.Errorf("inline comment %d cannot be assigned to finding %s", assessment.Comment, entry.ID)
 			}
@@ -67,7 +67,9 @@ func applyFindingAssessments(attempt Attempt, input FindingPass, registry *findi
 				return draft, nil, fmt.Errorf("inline comment %d includes a controller marker", assessment.Comment)
 			}
 			comments[assessment.Comment] = true
-			inline[entry.ID] = comment
+			if entry.Thread == nil && !entry.Announced {
+				inline[entry.ID] = comment
+			}
 		}
 	}
 	for _, entry := range registry.Findings[:knownBefore] {
