@@ -245,6 +245,9 @@ func (s *Store) pollReviewInput(ctx context.Context, cfg Config, pr PullRequest,
 		return 0, err
 	}
 	inputs := newConversationInputs(cfg, comments, cursor.Baseline)
+	if err := s.processFindingReplies(ctx, cfg, pr, login, threads, cursor.Baseline); err != nil {
+		return 0, err
+	}
 	inputs = append(inputs, newDiscussionInputs(cfg, pr, author, login, threads, cursor.Baseline)...)
 	return s.applyReviewInputs(ctx, pr, inputs, now)
 }
@@ -312,6 +315,10 @@ func (s *Store) pollRepositoryReviewInputs(ctx context.Context, cfg Config, repo
 				failures = append(failures, err)
 				continue
 			}
+			if err := s.processFindingReplies(ctx, cfg, pr.PullRequest, login, threads, cursor.Baseline); err != nil {
+				failures = append(failures, err)
+				continue
+			}
 			inputs = append(inputs, newDiscussionInputs(cfg, pr.PullRequest, pr.Author, login, threads, cursor.Baseline)...)
 		}
 		if len(inputs) == 0 {
@@ -336,6 +343,7 @@ func hasCandidateDiscussionInput(cfg Config, author string, comments []reviewInp
 			continue
 		}
 		if reviewCommandAction(comment.Body) != "" ||
+			(comment.InReplyToID != 0 && humanFindingReply(comment.Body, comment.User.Login) && isTrustedGitHubAuthor(cfg, comment.User.Login)) ||
 			(comment.InReplyToID != 0 && normalizeGitHubLogin(comment.User.Login) == normalizeGitHubLogin(author)) {
 			return true
 		}

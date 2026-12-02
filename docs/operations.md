@@ -221,7 +221,15 @@ GitHub accounts it accepts as PR authors. It processes new comments once, on its
 - `/reviewctl review` requests one round, including on an already reviewed commit. During a pause, it allows one round
   to finish and publish while leaving the PR paused afterward. Pending duplicate requests share that round.
 
+To move a finding out of the PR, ask in its open ReviewCTL thread: "Please create a separate issue for this finding
+and close the discussion." ReviewCTL interprets ordinary replies from trusted human accounts and asks for clarification
+when the request is tentative. It posts the issue link before resolving the thread and excludes the finding from
+later PR reviews. Interpretation works while paused and does not start a code review.
+See [transfer requests and recovery](../README.md#move-a-finding-to-a-separate-issue).
+
 A new text reply from the PR author in an open ReviewCTL thread requests a round, even if the head stays the same.
+Replies containing a ReviewCTL command follow that command's behavior instead.
+Transfer requests and replies requiring transfer clarification are handled separately from code review feedback.
 The controller groups pending replies and pushes into one review. On the first poll after setup or upgrade, it records
 the starting point for commands and replies. GitHub reactions have no effect.
 

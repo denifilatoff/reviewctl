@@ -11,6 +11,58 @@ import (
 	"testing"
 )
 
+func TestFindingPassExcludesTransferredFindingAfterThreadReopens(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		assessments []FindingAssessment
+		wantError   string
+	}{
+		{"transferred finding omitted", []FindingAssessment{{KnownID: "F2", Status: findingOpen, Reason: "Independent defect remains."}}, ""},
+		{"transferred finding reassessed", []FindingAssessment{
+			{KnownID: "F1", Status: findingOpen, Reason: "Transferred defect remains."},
+			{KnownID: "F2", Status: findingOpen, Reason: "Independent defect remains."},
+		}, "receipt_invalid"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			store := openTestStore(t)
+			ctx := context.Background()
+			attempt := findingTestAttempt(t, 2, 1, "later-head")
+			marker := reviewMarker(attempt.PullRequest, "historic", "digest")
+			threads := []githubReviewThread{
+				{ID: "moved", Comments: []githubReviewComment{{DatabaseID: 1, Author: "reviewer", Body: "Transferred defect", ReviewBody: marker}}},
+				{ID: "remaining", Comments: []githubReviewComment{{DatabaseID: 2, Author: "reviewer", Body: "Independent defect", ReviewBody: marker}}},
+			}
+			if _, err := store.prepareFindingPass(ctx, attempt, threads, "reviewer"); err != nil {
+				t.Fatal(err)
+			}
+			if err := store.saveIssueTransfer(ctx, attempt.PullRequest, "moved", findingIssueTransfer{
+				Number: 42, URL: "https://github.com/acme/service/issues/42", Completed: true,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			input, err := store.prepareFindingPass(ctx, attempt, threads, "reviewer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			report := filepath.Join(t.TempDir(), "review.json")
+			writeFindingTestReport(t, report, attempt, `[]`, `[]`)
+			draft := findingTestDraft(test.assessments...)
+			err = store.recordFindingPass(ctx, attempt, input, report, &draft)
+			var coded *codedError
+			code := ""
+			if err != nil {
+				if !errors.As(err, &coded) {
+					t.Fatalf("recordFindingPass() error=%v; want coded error", err)
+				}
+				code = coded.code
+			}
+			if code != test.wantError {
+				t.Errorf("recordFindingPass() error=%v, code=%q; want %q", err, code, test.wantError)
+			}
+		})
+	}
+}
+
 func TestFindingPassReusesAllocatedIDsAcrossRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "state.db")

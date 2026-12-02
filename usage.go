@@ -516,6 +516,10 @@ func runCodex(ctx context.Context, cfg Config, workspace, receipt, instruction s
 		args = append(args, "-c", "model_reasoning_effort="+strconv.Quote(cfg.ReasoningEffort))
 	}
 	args = append(args, "-c", "agents.max_threads=20", "-")
+	return runCodexWithArgs(ctx, cfg, workspace, instruction, args)
+}
+
+func runCodexWithArgs(ctx context.Context, cfg Config, workspace, instruction string, args []string) (*ReviewCost, error) {
 	command := exec.CommandContext(ctx, "codex", args...)
 	prepareProcessGroup(command)
 	command.Dir, command.Stdin = workspace, strings.NewReader(instruction)
