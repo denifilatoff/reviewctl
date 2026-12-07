@@ -135,6 +135,64 @@ func TestFindingPassReusesAllocatedIDsAcrossRestart(t *testing.T) {
 	}
 }
 
+func TestFindingPassReconcilesCurrentFamilyReferences(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	attempt := findingTestAttempt(t, 2, 1, "current")
+	if _, err := store.db.Exec(`INSERT INTO finding_registries(pr_url, payload) VALUES(?, ?)`,
+		attempt.URL, `{"findings":[{"id":"F1","title":"Known defect","status":"open"}]}`); err != nil {
+		t.Fatal(err)
+	}
+	input, err := store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := filepath.Join(t.TempDir(), "review.json")
+	if err := os.WriteFile(report, []byte(`{
+		"schema_version":1,"target":{"platform":"github","url":"https://github.com/acme/service/pull/7"},
+		"revision":{"head":"current"},"result":"approve",
+		"findings":[{"id":"F1","title":"New defect","family":"paths"},{"id":"F9","title":"Known defect","family":"paths"}],
+		"families":[{"id":"paths","property":"Paths stay under the destination.","sites":["copy"],"recurring":true,"rounds":[
+			{"head":"old","members":["F1"],"root_cause":"F1"},
+			{"head":"current","members":["F1"],"root_cause":"F1"},
+			{"head":"current","members":["F1","F9"],"root_cause":"F1","fixes":[{"finding_id":"F1","shape":"adds_case"}]}
+		]},{"id":"closed","rounds":[{"head":"current","members":["F1"],"root_cause":"F1"}]}]
+	}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	draft := findingTestDraft(
+		FindingAssessment{ReportID: "F1", Status: findingOpen, Reason: "New path escapes the destination."},
+		FindingAssessment{KnownID: "F1", ReportID: "F9", Status: findingOpen, Reason: "Original path still escapes."},
+	)
+	if err := store.recordFindingPass(ctx, attempt, input, report, &draft); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved struct{ Families json.RawMessage }
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	var got, want any
+	if err := json.Unmarshal(saved.Families, &got); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(`[{
+		"id":"paths","property":"Paths stay under the destination.","sites":["copy"],"recurring":true,"rounds":[
+			{"head":"old","members":["F1"],"root_cause":"F1"},
+			{"head":"current","members":["F1"],"root_cause":"F1"},
+			{"head":"current","members":["F2","F1"],"root_cause":"F2","fixes":[{"finding_id":"F1","shape":"adds_case"}]}
+		]
+	},{"id":"closed","rounds":[{"head":"current","members":["F1"],"root_cause":"F1"}]}]`), &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("saved families = %s, want %+v", saved.Families, want)
+	}
+}
+
 func TestFindingReassessmentPublishesOnlyUnannouncedComments(t *testing.T) {
 	for _, tc := range []struct {
 		name, state string
