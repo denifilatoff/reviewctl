@@ -30,7 +30,7 @@ type Repository struct {
 }
 
 func DecodeConfig(r io.Reader) (Config, error) {
-	cfg := Config{Model: "gpt-6-astra", ReasoningEffort: "low", AttemptTimeout: time.Hour}
+	cfg := Config{Model: "gpt-6.2-sol", ReasoningEffort: "medium", AttemptTimeout: time.Hour}
 	dec := yaml.NewDecoder(r)
 	dec.KnownFields(true)
 	if err := dec.Decode(&cfg); err != nil {

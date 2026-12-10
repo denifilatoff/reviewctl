@@ -52,11 +52,13 @@ GitHub logins may reach Codex.
 
 ## Model and review cost
 
-ReviewCTL runs every review with `gpt-6.2-sol`, `high` reasoning effort, and the `default` grade. Reviewers cover the six
+ReviewCTL runs every review with `gpt-6.2-sol`, `medium` reasoning effort, and the `default` grade. Reviewers cover the six
 highest-priority applicable axes: three individually and three with one combined reviewer, at most four axis reviewers.
 Fewer applicable axes need fewer reviewers. Measurement and independent verification use separate subagents as needed.
 When the skill reports a material coverage gap, the attempt fails with `receipt_invalid` and stays queued.
-Legacy `model` and `reasoning_effort` keys remain accepted for compatibility and have no effect on review launches.
+`model` and `reasoning_effort` default to `gpt-6.2-sol` and `medium`. They configure reply-intent interpretation
+during repository discovery. Replies first interpreted during a review attempt use the fixed review profile,
+regardless of these settings.
 History records the requested model and effort and the values from session logs.
 
 ReviewCTL asks reviewers to focus new findings on concrete consequences and omit cosmetic nits, personal preferences,
@@ -75,7 +77,7 @@ accounting copies are removed after calculation. Do not remove active logs befor
 After the model finishes, the controller includes a signature as the last line of the initial GitHub review body:
 
 ```markdown
-<sub>🤖 gpt-6.2-sol high in=12k cached=40k out=3k usd=0.083</sub>
+<sub>🤖 gpt-6.2-sol medium in=12k cached=40k out=3k usd=0.083</sub>
 ```
 
 The primary session supplies the model and reasoning effort. The token counts and estimated cost cover the review
