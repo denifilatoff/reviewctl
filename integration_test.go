@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -2248,6 +2249,19 @@ func helperAPM(args []string) {
 		}
 	}
 	if root == "" {
+		os.Exit(94)
+	}
+	if !slices.Contains(args, "--frozen") {
+		fmt.Fprintln(os.Stderr, "APM install requires --frozen")
+		os.Exit(94)
+	}
+	lock, err := os.ReadFile(filepath.Join(root, "apm.lock.yaml"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "read frozen APM lock:", err)
+		os.Exit(94)
+	}
+	if !bytes.Equal(lock, embeddedAPMLock) {
+		fmt.Fprintf(os.Stderr, "APM root lock SHA-256 = %x, want %x\n", sha256.Sum256(lock), sha256.Sum256(embeddedAPMLock))
 		os.Exit(94)
 	}
 	if ready := os.Getenv("REVIEWCTL_FAKE_APM_READY"); ready != "" {

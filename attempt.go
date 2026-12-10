@@ -516,7 +516,7 @@ func installLockedSkills(ctx context.Context, workspace string) (string, error) 
 	if err := os.WriteFile(filepath.Join(project, "apm.yml"), embeddedAPMManifest, 0o600); err != nil {
 		return "", fmt.Errorf("write APM manifest: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(project, "apm.lock.yaml"), embeddedAPMLock, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(workspace, "apm.lock.yaml"), embeddedAPMLock, 0o600); err != nil {
 		return "", fmt.Errorf("write APM lock: %w", err)
 	}
 	if err := runCommand(ctx, project, nil, "apm", "install", "--frozen", "--root", workspace, "--target", "codex"); err != nil {
