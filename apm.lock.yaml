@@ -1,14 +1,13 @@
 lockfile_version: '1'
-generated_at: '2026-11-18T19:11:21.216327+00:00'
 apm_version: 0.30.0
 dependencies:
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: adversarial-code-review
   host: github.com
-  resolved_commit: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
-  resolved_ref: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
-  version: 2.0.0
+  resolved_commit: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
+  resolved_ref: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
+  version: 2.8.0
   virtual_path: agent-packages/adversarial-code-review
   is_virtual: true
   package_type: apm_package
@@ -20,13 +19,18 @@ dependencies:
   - .agents/skills/adversarial-code-review/references/axes/change-reach.md
   - .agents/skills/adversarial-code-review/references/axes/comments.md
   - .agents/skills/adversarial-code-review/references/axes/compatibility.md
+  - .agents/skills/adversarial-code-review/references/axes/concurrency-lifecycle.md
   - .agents/skills/adversarial-code-review/references/axes/correctness.md
   - .agents/skills/adversarial-code-review/references/axes/docs-pages.md
+  - .agents/skills/adversarial-code-review/references/axes/formats.md
+  - .agents/skills/adversarial-code-review/references/axes/helm-charts.md
   - .agents/skills/adversarial-code-review/references/axes/intent-scope.md
   - .agents/skills/adversarial-code-review/references/axes/least-surprise.md
   - .agents/skills/adversarial-code-review/references/axes/naive-reader.md
   - .agents/skills/adversarial-code-review/references/axes/performance.md
+  - .agents/skills/adversarial-code-review/references/axes/problem-fit.md
   - .agents/skills/adversarial-code-review/references/axes/reliability.md
+  - .agents/skills/adversarial-code-review/references/axes/result-fidelity.md
   - .agents/skills/adversarial-code-review/references/axes/security.md
   - .agents/skills/adversarial-code-review/references/axes/simplicity.md
   - .agents/skills/adversarial-code-review/references/axes/telemetry.md
@@ -35,40 +39,57 @@ dependencies:
   - .agents/skills/adversarial-code-review/references/finding-rules.md
   - .agents/skills/adversarial-code-review/references/gitlab.md
   - .agents/skills/adversarial-code-review/references/measure.md
+  - .agents/skills/adversarial-code-review/references/origin.md
+  - .agents/skills/adversarial-code-review/references/sharding.md
+  - .agents/skills/adversarial-code-review/references/sweep.md
   - .agents/skills/adversarial-code-review/references/verify.md
+  - .agents/skills/adversarial-code-review/scripts/code-map.py
   - .agents/skills/adversarial-code-review/scripts/extract-comments.py
+  - .agents/skills/adversarial-code-review/scripts/round-digest.py
+  - .agents/skills/adversarial-code-review/scripts/unread.py
   deployed_file_hashes:
-    .agents/skills/adversarial-code-review/SKILL.md: sha256:e554bd8cfbdf45afdd98535b1973d2620f3d3c758c51227cda1399428aa02be2
-    .agents/skills/adversarial-code-review/references/axes/architecture.md: sha256:43b0c4e1fcf2a16b7fd76f690d40238f5565f06b92467848cbcfd0f6ad9abeb4
+    .agents/skills/adversarial-code-review/SKILL.md: sha256:2d176525b22a5732abde1832c1ceb08d4af0a6ba5cb5458ca307b5d1ba912f1d
+    .agents/skills/adversarial-code-review/references/axes/architecture.md: sha256:1741073f6f90d6bbd626d9d1acfb40f6a64c59880cefc4b336d93afe07c10f07
     .agents/skills/adversarial-code-review/references/axes/change-description.md: sha256:4d91dc0c2a0f6c31138af5b05e05eff1c2537ff531fdb64ee6645fb17501038a
-    .agents/skills/adversarial-code-review/references/axes/change-reach.md: sha256:af7a9785f99e48400993ebf6a7f00d8fb9045c4464860c164a146601546a1f86
+    .agents/skills/adversarial-code-review/references/axes/change-reach.md: sha256:801850c2e57545529e5615b2daf8638e957b2626282907f0b67937c07da90d02
     .agents/skills/adversarial-code-review/references/axes/comments.md: sha256:eef9d5fedb0c35984e3926ebc993c379a7527cb93bc31c82277fcc64eb4a1843
-    .agents/skills/adversarial-code-review/references/axes/compatibility.md: sha256:380d9f370ebebae1fd08a42e306bb3fca306bb98e94a55dca4dae9e3f3a48065
-    .agents/skills/adversarial-code-review/references/axes/correctness.md: sha256:3254f0b34a65685b6277b6306ea86a96b1369258c92cd5e9b7640abf4442b202
+    .agents/skills/adversarial-code-review/references/axes/compatibility.md: sha256:fcdf3424839b9de0ad5509506452f26f978236adf0069adc82a25d6ce5acee0e
+    .agents/skills/adversarial-code-review/references/axes/concurrency-lifecycle.md: sha256:32146ae072b042aff55c07fa6ba01cf94f460883d6f696d6d1ac4e37fb49ebe0
+    .agents/skills/adversarial-code-review/references/axes/correctness.md: sha256:0e79487b3e6c3328fce057be6e14f552c4950762bf9b687d37ab0844127cfcd5
     .agents/skills/adversarial-code-review/references/axes/docs-pages.md: sha256:3e73f63e77c6e740029dc3702dfab1a070b908c9cd986f3744cf9145cba4a2cf
-    .agents/skills/adversarial-code-review/references/axes/intent-scope.md: sha256:83eb1daf8cc41dd6a8145e779f92202b705fcf4d9548f46bf2a0c4a76c320b67
+    .agents/skills/adversarial-code-review/references/axes/formats.md: sha256:a5fca290713048017991a96feb8dd37497bb0f2870237063f6285c29877bbc4f
+    .agents/skills/adversarial-code-review/references/axes/helm-charts.md: sha256:016de6897c1f972936804b5564b71da9388f56929193350a23e21a58d7730ef8
+    .agents/skills/adversarial-code-review/references/axes/intent-scope.md: sha256:1e0ad05e08eafeb16967b169e4ed413042f54575dcbe619e0182d3a9c7fb45f7
     .agents/skills/adversarial-code-review/references/axes/least-surprise.md: sha256:a9860b32b333c528428a551fd0cc055bc5eeb5d08d0f9308c1407cd377f64c68
-    .agents/skills/adversarial-code-review/references/axes/naive-reader.md: sha256:af61cee2944628f15a4ca00f901064e3ae4d3b44381bcda7fd575d830f159c18
+    .agents/skills/adversarial-code-review/references/axes/naive-reader.md: sha256:2dda6f119eed592b3960dfeb726c17bbc3273a996a0129216601e7544e9c5708
     .agents/skills/adversarial-code-review/references/axes/performance.md: sha256:56488d845f2ac0ff53dc172242d6c8144822dc4b29de34ce9a7ff24489cb7bb1
-    .agents/skills/adversarial-code-review/references/axes/reliability.md: sha256:86005072e6eb0937bf729ba4c31c0b5782387289f418b7ba0b32f52767db422f
+    .agents/skills/adversarial-code-review/references/axes/problem-fit.md: sha256:5f74cc269f6267571dc51a71d8b6f0f763fdab3c4ce006d817684a72f9f4402a
+    .agents/skills/adversarial-code-review/references/axes/reliability.md: sha256:36f7071b0bd027b60a18396debeaa0eebf54f20e591bebdbf840dc3930a722bf
+    .agents/skills/adversarial-code-review/references/axes/result-fidelity.md: sha256:c33f7cc5170a3bec06052ba6a936dc92fc0263f1e18110c4a22b55d8f6ac093e
     .agents/skills/adversarial-code-review/references/axes/security.md: sha256:5def526f013de38c36d6aaf8bfa828180c74fb6123b620981b149d17bf62e783
     .agents/skills/adversarial-code-review/references/axes/simplicity.md: sha256:ac66ad980baf08c133dd102b13e4b9ad893613969b981406b42d665cbbe124ed
-    .agents/skills/adversarial-code-review/references/axes/telemetry.md: sha256:abbc792a75da05448e7a0b89a803044f9b4206d5241d2355c59c53436b02dd91
-    .agents/skills/adversarial-code-review/references/axes/tests.md: sha256:87f9a7490e410ee3c47a26f1225b30ce173bb4e690545012fd66ed634ef8bf2c
-    .agents/skills/adversarial-code-review/references/axes/vocabulary.md: sha256:920fe6612d1b4f1e8c22396328306df0cd053cd7b7ade30819a16cebc5e27a49
-    .agents/skills/adversarial-code-review/references/finding-rules.md: sha256:a4ce93d39d764ada928cc38265910d3e71c985e71d301dd164fb6360fbe7f765
+    .agents/skills/adversarial-code-review/references/axes/telemetry.md: sha256:2f1f43197aafba053fb510753fe59f59440dc1efed4b47f9e5b1e7c6e4cdff24
+    .agents/skills/adversarial-code-review/references/axes/tests.md: sha256:b1fee44bd280909007603b5f4639516cc692adcab378be9207e64b8c108fdae9
+    .agents/skills/adversarial-code-review/references/axes/vocabulary.md: sha256:58843b4a75d637bd17c5abefb0a05216acb00f04a227b11d3a5a587cd6fbb2ba
+    .agents/skills/adversarial-code-review/references/finding-rules.md: sha256:9da49c5fba73b708fa4d2b804f6901108b7edfd7eb1b858e4e616974c2a7c495
     .agents/skills/adversarial-code-review/references/gitlab.md: sha256:fca122ca60665c9fcec32c147b46c96f370009708ad6966b56ad850beb19a546
     .agents/skills/adversarial-code-review/references/measure.md: sha256:29a30b71f0c516974bad9efa4bb1103be9eb659fc72812bb43592c9018c650f2
-    .agents/skills/adversarial-code-review/references/verify.md: sha256:cc8eccb5e3d1dd813dbca96b6f504e5aca1fc884af8c0f81f05c35c68fb6924d
+    .agents/skills/adversarial-code-review/references/origin.md: sha256:1f00818aca3665885e4dd1e5ce8e26a7278d0f909e55b6387107815c45f8cae6
+    .agents/skills/adversarial-code-review/references/sharding.md: sha256:ac4fb3f500aad7b505e5be644db6ec1bc23b7e991da3b54aa8d3aeda7a219c35
+    .agents/skills/adversarial-code-review/references/sweep.md: sha256:2ea68c42cb40ddd947a42b9881934ed130c219bea32353c61dcba0197ba6c53d
+    .agents/skills/adversarial-code-review/references/verify.md: sha256:834f8de5c59de9d7b844a157b2bd93762979376f31cc4b48515ea79637b68551
+    .agents/skills/adversarial-code-review/scripts/code-map.py: sha256:6ca87b1a42b463833c2aeedceb2b64bf3782a1711df535ff2d7592373009ca4b
     .agents/skills/adversarial-code-review/scripts/extract-comments.py: sha256:4b51cc92a215a521f0e1eedd3d707a5e7a25eb5546f9afb612ede186f8920b3c
-  content_hash: sha256:610f0ebca662499abab565f141aa2260a0961d023d35092353cae90a7d285dbc
+    .agents/skills/adversarial-code-review/scripts/round-digest.py: sha256:47d5a886454503fc9935b5616f011d636fd44accb4c1d06b31671b370c6bdba7
+    .agents/skills/adversarial-code-review/scripts/unread.py: sha256:15b22c92a98a8ed210ddd1a0d5724f13aaef59cd4dc9757f0785fb4d9d2fc3a7
+  content_hash: sha256:393555b6b1650d7e222b430759ee72b2761f88e4ac80a3392a8554ee202446da
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: review-delivery
   host: github.com
-  resolved_commit: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
-  resolved_ref: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
-  version: 0.1.0
+  resolved_commit: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
+  resolved_ref: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
+  version: 0.5.0
   virtual_path: agent-packages/review-delivery
   is_virtual: true
   package_type: apm_package
@@ -80,18 +101,18 @@ dependencies:
   - .agents/skills/review-delivery/schema/review.schema.json
   - .agents/skills/review-delivery/scripts/render-ledger.py
   deployed_file_hashes:
-    .agents/skills/review-delivery/SKILL.md: sha256:1f38c9b0559f9f0ff4ae6776ba8243280456d0e2b022d503ab8f027598d777f2
-    .agents/skills/review-delivery/references/github.md: sha256:3f1d705abf384d7da8342628a4109806a5b25f93c9c536936637555f85b6984e
-    .agents/skills/review-delivery/references/gitlab.md: sha256:319f2faea62e1ce1fed6584c904edc0b1c25f8a0ef8fd77be61fe508d6ec6910
-    .agents/skills/review-delivery/schema/review.schema.json: sha256:74c7ebef61af9062fef6607ac91cb4ec5bec0d9cce6c3b87c087e65a4c06df36
-    .agents/skills/review-delivery/scripts/render-ledger.py: sha256:861e07b9baf23813bc6d3420a8f06b2dbdc2216ca55209f6ec53cbbfbd759fa3
-  content_hash: sha256:7a632a7642fb12721eb19848a559b7b128ed18579443fbc54f401cad97e22398
+    .agents/skills/review-delivery/SKILL.md: sha256:598fe3603bce7f71874ce556b461715714378a9fd4f63192ba707a8b33d7430e
+    .agents/skills/review-delivery/references/github.md: sha256:2d617c790cbb0de4f8545f4a64ebe659afa3d930fedcde4e96dc591ada06a0dd
+    .agents/skills/review-delivery/references/gitlab.md: sha256:c81b8784123ac419505dd4fd9f2c4748049af3363397c19a8915d91de5df0abc
+    .agents/skills/review-delivery/schema/review.schema.json: sha256:1d50a0ed43b018d3b7c5429ca7a60cf928ee683e2e762b141786e84fd8491b50
+    .agents/skills/review-delivery/scripts/render-ledger.py: sha256:4351511b56f1bb0d831a4e0fdd2bb9540b5bfe268bef74fd9eafca6acccf6c0c
+  content_hash: sha256:51bfe29faeebc89621baf622c4f0c0dccd3f5809817786dee62dce8a4e0fcf6e
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: change-description-authoring
   host: github.com
-  resolved_commit: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
-  resolved_ref: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
+  resolved_commit: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
+  resolved_ref: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
   version: 1.8.0
   virtual_path: agent-packages/change-description-authoring
   is_virtual: true
@@ -110,8 +131,8 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: docs-page-authoring
   host: github.com
-  resolved_commit: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
-  resolved_ref: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
+  resolved_commit: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
+  resolved_ref: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
   version: 1.1.0
   virtual_path: agent-packages/docs-page-authoring
   is_virtual: true
@@ -128,8 +149,8 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: godoc-authoring
   host: github.com
-  resolved_commit: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
-  resolved_ref: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
+  resolved_commit: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
+  resolved_ref: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
   version: 1.3.0
   virtual_path: agent-packages/godoc-authoring
   is_virtual: true
@@ -146,8 +167,8 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: javadoc-authoring
   host: github.com
-  resolved_commit: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
-  resolved_ref: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
+  resolved_commit: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
+  resolved_ref: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
   version: 1.3.0
   virtual_path: agent-packages/javadoc-authoring
   is_virtual: true
@@ -164,8 +185,8 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: jsdoc-authoring
   host: github.com
-  resolved_commit: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
-  resolved_ref: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
+  resolved_commit: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
+  resolved_ref: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
   version: 1.3.0
   virtual_path: agent-packages/jsdoc-authoring
   is_virtual: true
@@ -180,10 +201,40 @@ dependencies:
   content_hash: sha256:a773ce5781b07cbcbf31bb7174efd7ad9ac69db3be038cea467c92247f4df961
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
+  name: problem-report-authoring
+  host: github.com
+  resolved_commit: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
+  resolved_ref: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
+  version: 1.2.0
+  virtual_path: agent-packages/problem-report-authoring
+  is_virtual: true
+  depth: 2
+  resolved_by: Netcracker/qubership-ai-packages
+  package_type: apm_package
+  deployed_files:
+  - .agents/skills/problem-report-authoring
+  - .agents/skills/problem-report-authoring/SKILL.md
+  - .agents/skills/problem-report-authoring/references/colleague-message.md
+  - .agents/skills/problem-report-authoring/references/machine-authorship.md
+  - .agents/skills/problem-report-authoring/references/project-conventions.md
+  - .agents/skills/problem-report-authoring/references/question-and-support-ticket.md
+  - .agents/skills/problem-report-authoring/references/request-genre.md
+  - .agents/skills/problem-report-authoring/references/worked-cases.md
+  deployed_file_hashes:
+    .agents/skills/problem-report-authoring/SKILL.md: sha256:120f0d5ad800c7431e09b23559faeba7a6b6ff01039f864b452b1d87b17bb4e4
+    .agents/skills/problem-report-authoring/references/colleague-message.md: sha256:bc026384547e575ec3e092c77353df204a378113ab7e3772ac709dfa8457a85f
+    .agents/skills/problem-report-authoring/references/machine-authorship.md: sha256:968da8346e1acf2f6dcf8905d5308331ef60e6124a6d589fca35a1e40f5269ee
+    .agents/skills/problem-report-authoring/references/project-conventions.md: sha256:0b51f6f81b034d775b97bee2d7b89c035d86c20cb238072f0f801c266f8c2d37
+    .agents/skills/problem-report-authoring/references/question-and-support-ticket.md: sha256:51aea77270c6fd3734bcd69533e5a0fada5ac7b3d92b0de628d94776489f7ec2
+    .agents/skills/problem-report-authoring/references/request-genre.md: sha256:da0cdce7e8289844e1c261da6af420415c02bdb3376d80325294ec9258ddc9c9
+    .agents/skills/problem-report-authoring/references/worked-cases.md: sha256:3d346d8560ae5a9b10ff191bd88d85e8e5956eb47a78a7741b9c94ec2df2d5e8
+  content_hash: sha256:fd6287b6e93b16be37b60abd56b187097ea82c59aedf210c77d53ff01fd4de5a
+- repo_url: netcracker/qubership-ai-packages
+  materialization_repo_url: Netcracker/qubership-ai-packages
   name: pythondoc-authoring
   host: github.com
-  resolved_commit: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
-  resolved_ref: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
+  resolved_commit: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
+  resolved_ref: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
   version: 1.3.0
   virtual_path: agent-packages/pythondoc-authoring
   is_virtual: true
@@ -200,8 +251,8 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: rustdoc-authoring
   host: github.com
-  resolved_commit: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
-  resolved_ref: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
+  resolved_commit: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
+  resolved_ref: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
   version: 1.3.0
   virtual_path: agent-packages/rustdoc-authoring
   is_virtual: true
@@ -218,8 +269,8 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: telemetry-authoring
   host: github.com
-  resolved_commit: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
-  resolved_ref: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
+  resolved_commit: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
+  resolved_ref: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
   version: 1.2.0
   virtual_path: agent-packages/telemetry-authoring
   is_virtual: true
@@ -242,8 +293,8 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: test-authoring
   host: github.com
-  resolved_commit: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
-  resolved_ref: 4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
+  resolved_commit: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
+  resolved_ref: 79fbae245da5bb557954a0d4feb4c20029cc9b0e
   version: 1.2.0
   virtual_path: agent-packages/test-authoring
   is_virtual: true
@@ -310,7 +361,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
-  content_hash: sha256:e554bd8cfbdf45afdd98535b1973d2620f3d3c758c51227cda1399428aa02be2
+  content_hash: sha256:2d176525b22a5732abde1832c1ceb08d4af0a6ba5cb5458ca307b5d1ba912f1d
 - kind: project-relative
   target: codex
   value: .agents/skills/adversarial-code-review/references/axes/architecture.md
@@ -319,7 +370,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
-  content_hash: sha256:43b0c4e1fcf2a16b7fd76f690d40238f5565f06b92467848cbcfd0f6ad9abeb4
+  content_hash: sha256:1741073f6f90d6bbd626d9d1acfb40f6a64c59880cefc4b336d93afe07c10f07
 - kind: project-relative
   target: codex
   value: .agents/skills/adversarial-code-review/references/axes/change-description.md
@@ -337,7 +388,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
-  content_hash: sha256:af7a9785f99e48400993ebf6a7f00d8fb9045c4464860c164a146601546a1f86
+  content_hash: sha256:801850c2e57545529e5615b2daf8638e957b2626282907f0b67937c07da90d02
 - kind: project-relative
   target: codex
   value: .agents/skills/adversarial-code-review/references/axes/comments.md
@@ -355,7 +406,16 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
-  content_hash: sha256:380d9f370ebebae1fd08a42e306bb3fca306bb98e94a55dca4dae9e3f3a48065
+  content_hash: sha256:fcdf3424839b9de0ad5509506452f26f978236adf0069adc82a25d6ce5acee0e
+- kind: project-relative
+  target: codex
+  value: .agents/skills/adversarial-code-review/references/axes/concurrency-lifecycle.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  content_hash: sha256:32146ae072b042aff55c07fa6ba01cf94f460883d6f696d6d1ac4e37fb49ebe0
 - kind: project-relative
   target: codex
   value: .agents/skills/adversarial-code-review/references/axes/correctness.md
@@ -364,7 +424,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
-  content_hash: sha256:3254f0b34a65685b6277b6306ea86a96b1369258c92cd5e9b7640abf4442b202
+  content_hash: sha256:0e79487b3e6c3328fce057be6e14f552c4950762bf9b687d37ab0844127cfcd5
 - kind: project-relative
   target: codex
   value: .agents/skills/adversarial-code-review/references/axes/docs-pages.md
@@ -376,13 +436,31 @@ deployments:
   content_hash: sha256:3e73f63e77c6e740029dc3702dfab1a070b908c9cd986f3744cf9145cba4a2cf
 - kind: project-relative
   target: codex
+  value: .agents/skills/adversarial-code-review/references/axes/formats.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  content_hash: sha256:a5fca290713048017991a96feb8dd37497bb0f2870237063f6285c29877bbc4f
+- kind: project-relative
+  target: codex
+  value: .agents/skills/adversarial-code-review/references/axes/helm-charts.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  content_hash: sha256:016de6897c1f972936804b5564b71da9388f56929193350a23e21a58d7730ef8
+- kind: project-relative
+  target: codex
   value: .agents/skills/adversarial-code-review/references/axes/intent-scope.md
   runtime: null
   scope: project
   owners:
   - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
-  content_hash: sha256:83eb1daf8cc41dd6a8145e779f92202b705fcf4d9548f46bf2a0c4a76c320b67
+  content_hash: sha256:1e0ad05e08eafeb16967b169e4ed413042f54575dcbe619e0182d3a9c7fb45f7
 - kind: project-relative
   target: codex
   value: .agents/skills/adversarial-code-review/references/axes/least-surprise.md
@@ -400,7 +478,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
-  content_hash: sha256:af61cee2944628f15a4ca00f901064e3ae4d3b44381bcda7fd575d830f159c18
+  content_hash: sha256:2dda6f119eed592b3960dfeb726c17bbc3273a996a0129216601e7544e9c5708
 - kind: project-relative
   target: codex
   value: .agents/skills/adversarial-code-review/references/axes/performance.md
@@ -412,13 +490,31 @@ deployments:
   content_hash: sha256:56488d845f2ac0ff53dc172242d6c8144822dc4b29de34ce9a7ff24489cb7bb1
 - kind: project-relative
   target: codex
+  value: .agents/skills/adversarial-code-review/references/axes/problem-fit.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  content_hash: sha256:5f74cc269f6267571dc51a71d8b6f0f763fdab3c4ce006d817684a72f9f4402a
+- kind: project-relative
+  target: codex
   value: .agents/skills/adversarial-code-review/references/axes/reliability.md
   runtime: null
   scope: project
   owners:
   - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
-  content_hash: sha256:86005072e6eb0937bf729ba4c31c0b5782387289f418b7ba0b32f52767db422f
+  content_hash: sha256:36f7071b0bd027b60a18396debeaa0eebf54f20e591bebdbf840dc3930a722bf
+- kind: project-relative
+  target: codex
+  value: .agents/skills/adversarial-code-review/references/axes/result-fidelity.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  content_hash: sha256:c33f7cc5170a3bec06052ba6a936dc92fc0263f1e18110c4a22b55d8f6ac093e
 - kind: project-relative
   target: codex
   value: .agents/skills/adversarial-code-review/references/axes/security.md
@@ -445,7 +541,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
-  content_hash: sha256:abbc792a75da05448e7a0b89a803044f9b4206d5241d2355c59c53436b02dd91
+  content_hash: sha256:2f1f43197aafba053fb510753fe59f59440dc1efed4b47f9e5b1e7c6e4cdff24
 - kind: project-relative
   target: codex
   value: .agents/skills/adversarial-code-review/references/axes/tests.md
@@ -454,7 +550,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
-  content_hash: sha256:87f9a7490e410ee3c47a26f1225b30ce173bb4e690545012fd66ed634ef8bf2c
+  content_hash: sha256:b1fee44bd280909007603b5f4639516cc692adcab378be9207e64b8c108fdae9
 - kind: project-relative
   target: codex
   value: .agents/skills/adversarial-code-review/references/axes/vocabulary.md
@@ -463,7 +559,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
-  content_hash: sha256:920fe6612d1b4f1e8c22396328306df0cd053cd7b7ade30819a16cebc5e27a49
+  content_hash: sha256:58843b4a75d637bd17c5abefb0a05216acb00f04a227b11d3a5a587cd6fbb2ba
 - kind: project-relative
   target: codex
   value: .agents/skills/adversarial-code-review/references/finding-rules.md
@@ -472,7 +568,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
-  content_hash: sha256:a4ce93d39d764ada928cc38265910d3e71c985e71d301dd164fb6360fbe7f765
+  content_hash: sha256:9da49c5fba73b708fa4d2b804f6901108b7edfd7eb1b858e4e616974c2a7c495
 - kind: project-relative
   target: codex
   value: .agents/skills/adversarial-code-review/references/gitlab.md
@@ -493,13 +589,49 @@ deployments:
   content_hash: sha256:29a30b71f0c516974bad9efa4bb1103be9eb659fc72812bb43592c9018c650f2
 - kind: project-relative
   target: codex
+  value: .agents/skills/adversarial-code-review/references/origin.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  content_hash: sha256:1f00818aca3665885e4dd1e5ce8e26a7278d0f909e55b6387107815c45f8cae6
+- kind: project-relative
+  target: codex
+  value: .agents/skills/adversarial-code-review/references/sharding.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  content_hash: sha256:ac4fb3f500aad7b505e5be644db6ec1bc23b7e991da3b54aa8d3aeda7a219c35
+- kind: project-relative
+  target: codex
+  value: .agents/skills/adversarial-code-review/references/sweep.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  content_hash: sha256:2ea68c42cb40ddd947a42b9881934ed130c219bea32353c61dcba0197ba6c53d
+- kind: project-relative
+  target: codex
   value: .agents/skills/adversarial-code-review/references/verify.md
   runtime: null
   scope: project
   owners:
   - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
-  content_hash: sha256:cc8eccb5e3d1dd813dbca96b6f504e5aca1fc884af8c0f81f05c35c68fb6924d
+  content_hash: sha256:834f8de5c59de9d7b844a157b2bd93762979376f31cc4b48515ea79637b68551
+- kind: project-relative
+  target: codex
+  value: .agents/skills/adversarial-code-review/scripts/code-map.py
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  content_hash: sha256:6ca87b1a42b463833c2aeedceb2b64bf3782a1711df535ff2d7592373009ca4b
 - kind: project-relative
   target: codex
   value: .agents/skills/adversarial-code-review/scripts/extract-comments.py
@@ -509,6 +641,24 @@ deployments:
   - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
   content_hash: sha256:4b51cc92a215a521f0e1eedd3d707a5e7a25eb5546f9afb612ede186f8920b3c
+- kind: project-relative
+  target: codex
+  value: .agents/skills/adversarial-code-review/scripts/round-digest.py
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  content_hash: sha256:47d5a886454503fc9935b5616f011d636fd44accb4c1d06b31671b370c6bdba7
+- kind: project-relative
+  target: codex
+  value: .agents/skills/adversarial-code-review/scripts/unread.py
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  active_owner: netcracker/qubership-ai-packages/agent-packages/adversarial-code-review
+  content_hash: sha256:15b22c92a98a8ed210ddd1a0d5724f13aaef59cd4dc9757f0785fb4d9d2fc3a7
 - kind: project-relative
   target: codex
   value: .agents/skills/change-description-authoring
@@ -610,6 +760,78 @@ deployments:
   content_hash: sha256:bc2eaeb7bc00f16e4ae3d479abec773def7b0b60bd7a01ac35800da5145fe43f
 - kind: project-relative
   target: codex
+  value: .agents/skills/problem-report-authoring
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/problem-report-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  content_hash: sha256:120f0d5ad800c7431e09b23559faeba7a6b6ff01039f864b452b1d87b17bb4e4
+- kind: project-relative
+  target: codex
+  value: .agents/skills/problem-report-authoring/references/colleague-message.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  content_hash: sha256:bc026384547e575ec3e092c77353df204a378113ab7e3772ac709dfa8457a85f
+- kind: project-relative
+  target: codex
+  value: .agents/skills/problem-report-authoring/references/machine-authorship.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  content_hash: sha256:968da8346e1acf2f6dcf8905d5308331ef60e6124a6d589fca35a1e40f5269ee
+- kind: project-relative
+  target: codex
+  value: .agents/skills/problem-report-authoring/references/project-conventions.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  content_hash: sha256:0b51f6f81b034d775b97bee2d7b89c035d86c20cb238072f0f801c266f8c2d37
+- kind: project-relative
+  target: codex
+  value: .agents/skills/problem-report-authoring/references/question-and-support-ticket.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  content_hash: sha256:51aea77270c6fd3734bcd69533e5a0fada5ac7b3d92b0de628d94776489f7ec2
+- kind: project-relative
+  target: codex
+  value: .agents/skills/problem-report-authoring/references/request-genre.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  content_hash: sha256:da0cdce7e8289844e1c261da6af420415c02bdb3376d80325294ec9258ddc9c9
+- kind: project-relative
+  target: codex
+  value: .agents/skills/problem-report-authoring/references/worked-cases.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/problem-report-authoring
+  content_hash: sha256:3d346d8560ae5a9b10ff191bd88d85e8e5956eb47a78a7741b9c94ec2df2d5e8
+- kind: project-relative
+  target: codex
   value: .agents/skills/pythondoc-authoring
   runtime: null
   scope: project
@@ -643,7 +865,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/review-delivery
   active_owner: netcracker/qubership-ai-packages/agent-packages/review-delivery
-  content_hash: sha256:1f38c9b0559f9f0ff4ae6776ba8243280456d0e2b022d503ab8f027598d777f2
+  content_hash: sha256:598fe3603bce7f71874ce556b461715714378a9fd4f63192ba707a8b33d7430e
 - kind: project-relative
   target: codex
   value: .agents/skills/review-delivery/references/github.md
@@ -652,7 +874,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/review-delivery
   active_owner: netcracker/qubership-ai-packages/agent-packages/review-delivery
-  content_hash: sha256:3f1d705abf384d7da8342628a4109806a5b25f93c9c536936637555f85b6984e
+  content_hash: sha256:2d617c790cbb0de4f8545f4a64ebe659afa3d930fedcde4e96dc591ada06a0dd
 - kind: project-relative
   target: codex
   value: .agents/skills/review-delivery/references/gitlab.md
@@ -661,7 +883,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/review-delivery
   active_owner: netcracker/qubership-ai-packages/agent-packages/review-delivery
-  content_hash: sha256:319f2faea62e1ce1fed6584c904edc0b1c25f8a0ef8fd77be61fe508d6ec6910
+  content_hash: sha256:c81b8784123ac419505dd4fd9f2c4748049af3363397c19a8915d91de5df0abc
 - kind: project-relative
   target: codex
   value: .agents/skills/review-delivery/schema/review.schema.json
@@ -670,7 +892,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/review-delivery
   active_owner: netcracker/qubership-ai-packages/agent-packages/review-delivery
-  content_hash: sha256:74c7ebef61af9062fef6607ac91cb4ec5bec0d9cce6c3b87c087e65a4c06df36
+  content_hash: sha256:1d50a0ed43b018d3b7c5429ca7a60cf928ee683e2e762b141786e84fd8491b50
 - kind: project-relative
   target: codex
   value: .agents/skills/review-delivery/scripts/render-ledger.py
@@ -679,7 +901,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/review-delivery
   active_owner: netcracker/qubership-ai-packages/agent-packages/review-delivery
-  content_hash: sha256:861e07b9baf23813bc6d3420a8f06b2dbdc2216ca55209f6ec53cbbfbd759fa3
+  content_hash: sha256:4351511b56f1bb0d831a4e0fdd2bb9540b5bfe268bef74fd9eafca6acccf6c0c
 - kind: project-relative
   target: codex
   value: .agents/skills/rustdoc-authoring

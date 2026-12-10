@@ -7,5 +7,5 @@ targets:
 
 dependencies:
   apm:
-    - Netcracker/qubership-ai-packages/agent-packages/adversarial-code-review#4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
-    - Netcracker/qubership-ai-packages/agent-packages/review-delivery#4f08c5cb3752e3ab67526cdb1cb5c9696fcc70c4
+    - Netcracker/qubership-ai-packages/agent-packages/adversarial-code-review#79fbae245da5bb557954a0d4feb4c20029cc9b0e
+    - Netcracker/qubership-ai-packages/agent-packages/review-delivery#79fbae245da5bb557954a0d4feb4c20029cc9b0e

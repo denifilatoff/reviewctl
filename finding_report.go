@@ -178,7 +178,90 @@ func (r findingReport) encode(ids map[string]string) (json.RawMessage, error) {
 			return nil, err
 		}
 	}
+	if err := r.reconcileFamilyIDs(ids); err != nil {
+		return nil, err
+	}
 	return json.MarshalIndent(r.fields, "", "  ")
+}
+
+func (r findingReport) reconcileFamilyIDs(ids map[string]string) error {
+	raw, exists := r.fields["families"]
+	if !exists {
+		return nil
+	}
+	byFamily := make(map[string]map[string]string)
+	for id, stable := range ids {
+		var finding struct{ Family string }
+		if err := json.Unmarshal(r.findings[r.identities[id].index], &finding); err != nil {
+			return err
+		}
+		if finding.Family != "" {
+			if byFamily[finding.Family] == nil {
+				byFamily[finding.Family] = make(map[string]string)
+			}
+			byFamily[finding.Family][id] = stable
+		}
+	}
+	var revision struct{ Head string }
+	if err := json.Unmarshal(r.fields["revision"], &revision); err != nil {
+		return err
+	}
+	var families []map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &families); err != nil {
+		return err
+	}
+	for _, family := range families {
+		var familyID string
+		if err := json.Unmarshal(family["id"], &familyID); err != nil {
+			return err
+		}
+		ids := byFamily[familyID]
+		if len(ids) == 0 {
+			continue
+		}
+		var rounds []json.RawMessage
+		if err := json.Unmarshal(family["rounds"], &rounds); err != nil {
+			return err
+		}
+		if len(rounds) == 0 {
+			continue
+		}
+		var current map[string]json.RawMessage
+		if err := json.Unmarshal(rounds[len(rounds)-1], &current); err != nil {
+			return err
+		}
+		var head string
+		if err := json.Unmarshal(current["head"], &head); err != nil {
+			return err
+		}
+		if head != revision.Head {
+			continue
+		}
+		// Earlier entries and fixes already use controller IDs, including earlier passes on this head.
+		var members []string
+		if err := json.Unmarshal(current["members"], &members); err != nil {
+			return err
+		}
+		for i, id := range members {
+			if stable, ok := ids[id]; ok {
+				members[i] = stable
+			}
+		}
+		current["members"], _ = json.Marshal(members)
+		if raw, exists := current["root_cause"]; exists {
+			var id string
+			if err := json.Unmarshal(raw, &id); err != nil {
+				return err
+			}
+			if stable, ok := ids[id]; ok {
+				current["root_cause"], _ = json.Marshal(stable)
+			}
+		}
+		rounds[len(rounds)-1], _ = json.Marshal(current)
+		family["rounds"], _ = json.Marshal(rounds)
+	}
+	r.fields["families"], _ = json.Marshal(families)
+	return nil
 }
 
 func loadRecordedFindingPass(ctx context.Context, q interface {

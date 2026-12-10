@@ -7,6 +7,10 @@ Run the installed `adversarial-code-review` skill in the default grade. After re
 surrounding code, rank applicable axes by risk with brief reasons. Review the top six: assign ranks 1 to 3 to one
 native subagent each and ranks 4 to 6 to one combined subagent, at most four axis reviewers. Use fewer when fewer
 axes apply. Combined reviewers read every assigned axis brief and report each axis separately; they do not delegate.
+This grade overrides the upstream profile rules for axis selection, sharding, and promotions between rounds.
+Do not add read-gap reviewers or run axes omitted by this grade. Keep the upstream coverage measurement and report
+any material unread ranges as coverage gaps.
+Use the upstream low profile for family sweeps, while preserving family tracking in the report.
 Record the grade, ranking, assignments, and skipped axes, including axes omitted by the grade, in the review record.
 Preserve the measurement step and wait for its results before dispatching reviewers whose axes need them. Ask a fresh
 subagent to verify the findings. Use GPT-6.2 Sol with high reasoning effort for the coordinator and all subagents.

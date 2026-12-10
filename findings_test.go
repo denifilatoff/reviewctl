@@ -63,6 +63,58 @@ func TestFindingPassExcludesTransferredFindingAfterThreadReopens(t *testing.T) {
 	}
 }
 
+func TestFindingPassSnapshotIncludesPublishedDiscussionHistory(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	attempt := findingTestAttempt(t, 2, 1, "current")
+	if _, err := store.db.Exec(`INSERT INTO finding_registries(pr_url, payload) VALUES(?, ?)`, attempt.URL,
+		`{"findings":[{"id":"F1","title":"Inline defect","status":"open","announced":true,"thread":{"id":"owned","url":"https://github.com/acme/service/pull/7#discussion_r41"}},
+		{"id":"F2","title":"Summary defect","status":"open","announced":true},{"id":"F3","title":"Unsent defect","status":"open"}]}`); err != nil {
+		t.Fatal(err)
+	}
+	threads := []githubReviewThread{
+		{ID: "owned", Comments: []githubReviewComment{
+			{DatabaseID: 41, Author: "reviewer", Body: "**F1** Inline defect."},
+			{DatabaseID: 42, Author: "author", Body: "The new guard rejects that input.", ReplyToID: 41},
+		}},
+		{ID: "unrelated", Comments: []githubReviewComment{{DatabaseID: 43, Author: "other", Body: "Another review."}}},
+	}
+	input, err := store.prepareFindingPass(ctx, attempt, threads, "reviewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "findings.json")
+	if _, err := input.instruction(path); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot struct {
+		Registry    findingRegistry
+		Discussions map[string][]findingDiscussionComment
+	}
+	if err := json.Unmarshal(raw, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]findingDiscussionComment{
+		"https://github.com/acme/service/pull/7#discussion_r41": {
+			{Author: "reviewer", Body: "**F1** Inline defect."},
+			{Author: "author", Body: "The new guard rejects that input."},
+		},
+	}
+	if !reflect.DeepEqual(snapshot.Discussions, want) {
+		t.Errorf("snapshot discussions = %+v, want %+v", snapshot.Discussions, want)
+	}
+	if got := snapshot.Registry.byID("F2"); got == nil || !got.Announced || got.Thread != nil {
+		t.Errorf("summary publication = %+v, want announced finding without a thread", got)
+	}
+	if got := snapshot.Registry.byID("F3"); got == nil || got.Announced || got.Thread != nil {
+		t.Errorf("unsent publication = %+v, want unannounced finding without a thread", got)
+	}
+}
+
 func TestFindingPassReusesAllocatedIDsAcrossRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "state.db")
@@ -132,6 +184,247 @@ func TestFindingPassReusesAllocatedIDsAcrossRestart(t *testing.T) {
 	}
 	if len(saved.Previous) != 1 || saved.Previous[0].ID != "F1" {
 		t.Errorf("previous finding references = %+v, want F1", saved.Previous)
+	}
+}
+
+func TestFindingPublicationRespectsOriginPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name, findings string
+		wantPublished  bool
+		wantIDs        []string
+	}{
+		{"legacy", `[{"id":"F1","title":"Earlier defect"},{"id":"F9","title":"Current defect"}]`, true, []string{"F1", "F2"}},
+		{"change", `[{"id":"F1","title":"Earlier defect","origin":"change"},{"id":"F9","title":"Current defect"}]`, true, []string{"F1", "F2"}},
+		{"stack", `[{"id":"F1","title":"Earlier defect","origin":"stack"},{"id":"F9","title":"Current defect"}]`, false, []string{"F2"}},
+		{"extend scope", `[{"id":"F1","title":"Earlier defect","origin":"preexisting","disposition":"extend_scope"},{"id":"F9","title":"Current defect"}]`, true, []string{"F1", "F2"}},
+		{"extend scope with issue", `[{"id":"F1","title":"Earlier defect","origin":"preexisting","disposition":"extend_scope","follow_up_url":"https://github.com/acme/service/issues/42"},{"id":"F9","title":"Current defect"}]`, true, []string{"F1", "F2"}},
+		{"untracked follow-up", `[{"id":"F1","title":"Earlier defect","origin":"preexisting","disposition":"follow_up"},{"id":"F9","title":"Current defect"}]`, false, []string{"F2"}},
+		{"tracked follow-up", `[{"id":"F1","title":"Earlier defect","origin":"preexisting","disposition":"follow_up","follow_up_url":"https://github.com/acme/service/issues/42"},{"id":"F9","title":"Current defect"}]`, true, []string{"F1", "F2"}},
+	} {
+		for _, destination := range []struct {
+			name   string
+			inline bool
+		}{{"summary", false}, {"inline", true}} {
+			t.Run(tc.name+"/"+destination.name, func(t *testing.T) {
+				ctx := context.Background()
+				store := openTestStore(t)
+				attempt := findingTestAttempt(t, 1, 1, "current")
+				input, err := store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+				if err != nil {
+					t.Fatal(err)
+				}
+				path := filepath.Join(t.TempDir(), "review.json")
+				writeFindingTestReport(t, path, attempt, tc.findings, `[]`)
+				draft := findingTestDraft(
+					FindingAssessment{ReportID: "F1", Status: findingOpen, Reason: "Earlier defect remains."},
+					FindingAssessment{ReportID: "F9", Status: findingOpen, Reason: "Current defect remains."},
+				)
+				if destination.inline {
+					draft.Comments = []ReviewComment{{Body: "Earlier defect."}, {Body: "Current defect."}}
+					draft.FindingAssessments[0].Comment, draft.FindingAssessments[1].Comment = 1, 2
+				}
+				if err := store.recordFindingPass(ctx, attempt, input, path, &draft); err != nil {
+					t.Fatal(err)
+				}
+				published := draft.Body
+				for _, comment := range draft.Comments {
+					published += "\n" + comment.Body
+				}
+				if got := strings.Contains(published, "Earlier defect"); got != tc.wantPublished {
+					t.Errorf("earlier finding published = %t, want %t; publication=%q", got, tc.wantPublished, published)
+				}
+				if !strings.Contains(published, "Current defect") {
+					t.Errorf("publication = %q, want independent current defect", published)
+				}
+				if !reflect.DeepEqual(draft.FindingPublication.Announced, tc.wantIDs) {
+					t.Errorf("announced IDs = %v, want %v", draft.FindingPublication.Announced, tc.wantIDs)
+				}
+				raw, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var saved struct{ Findings []struct{ ID, Title string } }
+				if err := json.Unmarshal(raw, &saved); err != nil {
+					t.Fatal(err)
+				}
+				if len(saved.Findings) != 2 || saved.Findings[0].ID != "F1" || saved.Findings[1].ID != "F2" {
+					t.Errorf("saved findings = %+v, want both diagnostic records with IDs F1 and F2", saved.Findings)
+				}
+			})
+		}
+	}
+}
+
+func TestFindingPassTracksExcludedFindingsUntilReadmitted(t *testing.T) {
+	for _, tc := range []struct{ name, findings, readmitted string }{
+		{"stack to change", `[{"id":"F1","title":"Earlier defect","origin":"stack"},{"id":"F9","title":"Current defect"}]`, `[{"id":"F8","title":"Earlier defect","origin":"change"}]`},
+		{"follow-up becomes tracked", `[{"id":"F1","title":"Earlier defect","origin":"preexisting","disposition":"follow_up"},{"id":"F9","title":"Current defect"}]`, `[{"id":"F8","title":"Earlier defect","origin":"preexisting","disposition":"follow_up","follow_up_url":"https://github.com/acme/service/issues/42"}]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			store := openTestStore(t)
+			attempt := findingTestAttempt(t, 1, 1, "current")
+			input, err := store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(t.TempDir(), "review.json")
+			writeFindingTestReport(t, path, attempt, tc.findings, `[]`)
+			draft := findingTestDraft(
+				FindingAssessment{ReportID: "F1", Status: findingOpen, Reason: "Earlier defect remains."},
+				FindingAssessment{ReportID: "F9", Status: findingOpen, Reason: "Current defect remains."},
+			)
+			if err := store.recordFindingPass(ctx, attempt, input, path, &draft); err != nil {
+				t.Fatal(err)
+			}
+			if err := store.recordFindingPublication(ctx, Publication{Attempt: attempt, Draft: draft, Login: "reviewer"}, attempt, nil); err != nil {
+				t.Fatal(err)
+			}
+			attempt.Pass++
+			input, err = store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFindingTestReport(t, path, attempt, `[]`, `[]`)
+			draft = findingTestDraft(FindingAssessment{KnownID: "F2", Status: findingOpen, Reason: "Current defect remains."})
+			if err := store.recordFindingPass(ctx, attempt, input, path, &draft); err != nil {
+				t.Fatalf("recordFindingPass(excluded finding omitted) = %v, want success", err)
+			}
+			attempt.Pass++
+			input, err = store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFindingTestReport(t, path, attempt, tc.readmitted, `[]`)
+			draft = findingTestDraft(
+				FindingAssessment{KnownID: "F1", ReportID: "F8", Status: findingOpen, Comment: 1, Reason: "Earlier defect is now eligible."},
+				FindingAssessment{KnownID: "F2", Status: findingOpen, Reason: "Current defect remains."},
+			)
+			draft.Comments = []ReviewComment{{Body: "Earlier defect."}}
+			if err := store.recordFindingPass(ctx, attempt, input, path, &draft); err != nil {
+				t.Fatal(err)
+			}
+			if got, want := draft.FindingPublication.Announced, []string{"F1"}; !reflect.DeepEqual(got, want) {
+				t.Errorf("readmitted announcements = %v, want %v", got, want)
+			}
+			if len(draft.Comments) != 1 || !strings.Contains(draft.Comments[0].Body, "**F1** Earlier defect.") {
+				t.Errorf("readmitted comments = %+v, want earlier finding at stable ID F1", draft.Comments)
+			}
+		})
+	}
+}
+
+func TestFindingPassReconcilesCurrentFamilyReferences(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	attempt := findingTestAttempt(t, 2, 1, "current")
+	if _, err := store.db.Exec(`INSERT INTO finding_registries(pr_url, payload) VALUES(?, ?)`,
+		attempt.URL, `{"findings":[{"id":"F1","title":"Known defect","status":"open"}]}`); err != nil {
+		t.Fatal(err)
+	}
+	input, err := store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := filepath.Join(t.TempDir(), "review.json")
+	if err := os.WriteFile(report, []byte(`{
+		"schema_version":1,"target":{"platform":"github","url":"https://github.com/acme/service/pull/7"},
+		"revision":{"head":"current"},"result":"approve",
+		"findings":[{"id":"F1","title":"New defect","family":"paths"},{"id":"F9","title":"Known defect","family":"paths"}],
+		"families":[{"id":"paths","property":"Paths stay under the destination.","sites":["copy"],"recurring":true,"rounds":[
+			{"head":"old","members":["F1"],"root_cause":"F1"},
+			{"head":"current","members":["F1"],"root_cause":"F1"},
+			{"head":"current","members":["F1","F9"],"root_cause":"F1","fixes":[{"finding_id":"F1","shape":"adds_case"}]}
+		]},{"id":"closed","rounds":[{"head":"current","members":["F1"],"root_cause":"F1"}]}]
+	}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	draft := findingTestDraft(
+		FindingAssessment{ReportID: "F1", Status: findingOpen, Reason: "New path escapes the destination."},
+		FindingAssessment{KnownID: "F1", ReportID: "F9", Status: findingOpen, Reason: "Original path still escapes."},
+	)
+	if err := store.recordFindingPass(ctx, attempt, input, report, &draft); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved struct{ Families json.RawMessage }
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	var got, want any
+	if err := json.Unmarshal(saved.Families, &got); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(`[{
+		"id":"paths","property":"Paths stay under the destination.","sites":["copy"],"recurring":true,"rounds":[
+			{"head":"old","members":["F1"],"root_cause":"F1"},
+			{"head":"current","members":["F1"],"root_cause":"F1"},
+			{"head":"current","members":["F2","F1"],"root_cause":"F2","fixes":[{"finding_id":"F1","shape":"adds_case"}]}
+		]
+	},{"id":"closed","rounds":[{"head":"current","members":["F1"],"root_cause":"F1"}]}]`), &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("saved families = %s, want %+v", saved.Families, want)
+	}
+}
+
+func TestFindingPassReconcilesUnsweptFamilyMembers(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	attempt := findingTestAttempt(t, 2, 1, "current")
+	if _, err := store.db.Exec(`INSERT INTO finding_registries(pr_url, payload) VALUES(?, ?)`,
+		attempt.URL, `{"findings":[{"id":"F1","title":"Known defect","status":"open"}]}`); err != nil {
+		t.Fatal(err)
+	}
+	input, err := store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "review.json")
+	if err := os.WriteFile(path, []byte(`{
+		"schema_version":1,"target":{"platform":"github","url":"https://github.com/acme/service/pull/7"},
+		"revision":{"head":"current"},"result":"approve",
+		"findings":[{"id":"F1","title":"New defect","family":"paths"},{"id":"F9","title":"Known defect","family":"paths"}],
+		"families":[{"id":"paths","property":"Paths stay under the destination.","sites":["copy"],"recurring":false,
+		"rounds":[{"head":"current","members":["F1","F9"]}]}]
+	}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	draft := findingTestDraft(
+		FindingAssessment{ReportID: "F1", Status: findingOpen, Reason: "New path escapes the destination."},
+		FindingAssessment{KnownID: "F1", ReportID: "F9", Status: findingOpen, Reason: "Original path still escapes."},
+	)
+	if err := store.recordFindingPass(ctx, attempt, input, path, &draft); err != nil {
+		t.Fatalf("recordFindingPass(unswept family) = %v, want success", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved struct {
+		Families []struct {
+			Rounds []struct {
+				Members   []string
+				RootCause json.RawMessage `json:"root_cause"`
+			}
+		}
+	}
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.Families) != 1 || len(saved.Families[0].Rounds) != 1 {
+		t.Fatalf("saved families = %+v, want one current round", saved.Families)
+	}
+	round := saved.Families[0].Rounds[0]
+	if got, want := round.Members, []string{"F2", "F1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("unswept members = %v, want %v", got, want)
+	}
+	if len(round.RootCause) != 0 {
+		t.Errorf("unswept root_cause = %s, want absent field", round.RootCause)
 	}
 }
 

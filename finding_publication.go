@@ -73,7 +73,7 @@ func applyFindingAssessments(attempt Attempt, input FindingPass, registry *findi
 		}
 	}
 	for _, entry := range registry.Findings[:knownBefore] {
-		if (entry.Status == findingOpen || entry.Status == findingRegression) && !entry.declined() && !assessed[entry.ID] {
+		if (entry.Status == findingOpen || entry.Status == findingRegression) && !entry.declined() && entry.publishable() && !assessed[entry.ID] {
 			return draft, nil, fmt.Errorf("review draft is missing an assessment for open finding %s", entry.ID)
 		}
 	}
@@ -155,7 +155,7 @@ func (draft *ReviewDraft) prepareFindingPublication(input FindingPass, registry 
 	var notes []string
 	for i := range registry.Findings {
 		f := &registry.Findings[i]
-		if f.IssueTransfer != nil && f.IssueTransfer.Completed {
+		if f.IssueTransfer != nil && f.IssueTransfer.Completed || !f.publishable() {
 			continue
 		}
 		if f.Thread == nil {

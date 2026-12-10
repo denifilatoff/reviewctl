@@ -270,6 +270,12 @@ comments, and assessments of known findings. The controller assigns IDs within t
 skill report. The instruction forbids GitHub writes and switching the attempt to another SHA. ReviewCTL validates the
 draft before preparing an external request.
 
+Saved reports retain findings excluded from publication by their origin policy, with their stable IDs. Findings
+from another open PR (`origin: stack`) and preexisting findings marked `follow_up` without `follow_up_url` do not
+create comments or summary entries. Preexisting `extend_scope` findings and follow-ups with an issue link remain
+eligible. Findings without origin metadata use the default `change` policy. An excluded record absent from the
+current report does not require another assessment.
+
 ReviewCTL owns review creation and discussion writes. Its initial review request includes the exact `commit_id`,
 idempotency marker, and available accounting signature. Readback verifies the reviewer, commit, URL, event, body, and
 inline comments. A saved publication requires the same authenticated reviewer on retry.
