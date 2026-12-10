@@ -372,6 +372,62 @@ func TestFindingPassReconcilesCurrentFamilyReferences(t *testing.T) {
 	}
 }
 
+func TestFindingPassReconcilesUnsweptFamilyMembers(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	attempt := findingTestAttempt(t, 2, 1, "current")
+	if _, err := store.db.Exec(`INSERT INTO finding_registries(pr_url, payload) VALUES(?, ?)`,
+		attempt.URL, `{"findings":[{"id":"F1","title":"Known defect","status":"open"}]}`); err != nil {
+		t.Fatal(err)
+	}
+	input, err := store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "review.json")
+	if err := os.WriteFile(path, []byte(`{
+		"schema_version":1,"target":{"platform":"github","url":"https://github.com/acme/service/pull/7"},
+		"revision":{"head":"current"},"result":"approve",
+		"findings":[{"id":"F1","title":"New defect","family":"paths"},{"id":"F9","title":"Known defect","family":"paths"}],
+		"families":[{"id":"paths","property":"Paths stay under the destination.","sites":["copy"],"recurring":false,
+		"rounds":[{"head":"current","members":["F1","F9"]}]}]
+	}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	draft := findingTestDraft(
+		FindingAssessment{ReportID: "F1", Status: findingOpen, Reason: "New path escapes the destination."},
+		FindingAssessment{KnownID: "F1", ReportID: "F9", Status: findingOpen, Reason: "Original path still escapes."},
+	)
+	if err := store.recordFindingPass(ctx, attempt, input, path, &draft); err != nil {
+		t.Fatalf("recordFindingPass(unswept family) = %v, want success", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved struct {
+		Families []struct {
+			Rounds []struct {
+				Members   []string
+				RootCause json.RawMessage `json:"root_cause"`
+			}
+		}
+	}
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.Families) != 1 || len(saved.Families[0].Rounds) != 1 {
+		t.Fatalf("saved families = %+v, want one current round", saved.Families)
+	}
+	round := saved.Families[0].Rounds[0]
+	if got, want := round.Members, []string{"F2", "F1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("unswept members = %v, want %v", got, want)
+	}
+	if len(round.RootCause) != 0 {
+		t.Errorf("unswept root_cause = %s, want absent field", round.RootCause)
+	}
+}
+
 func TestFindingReassessmentPublishesOnlyUnannouncedComments(t *testing.T) {
 	for _, tc := range []struct {
 		name, state string
