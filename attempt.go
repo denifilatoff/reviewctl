@@ -137,7 +137,7 @@ func ProcessAttempt(ctx context.Context, cfg Config, store *Store, pr PullReques
 		setAttemptError(&result, err)
 		return result
 	}
-	cfg.Model, cfg.ReasoningEffort = "gpt-6.2-sol", "high"
+	cfg.Model, cfg.ReasoningEffort = "gpt-6.2-sol", "medium"
 	login, err := resolveGitHubLogin(ctx)
 	if err != nil {
 		setAttemptError(&result, err)

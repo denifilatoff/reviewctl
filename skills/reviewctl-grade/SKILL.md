@@ -13,7 +13,7 @@ any material unread ranges as coverage gaps.
 Use the upstream low profile for family sweeps, while preserving family tracking in the report.
 Record the grade, ranking, assignments, and skipped axes, including axes omitted by the grade, in the review record.
 Preserve the measurement step and wait for its results before dispatching reviewers whose axes need them. Ask a fresh
-subagent to verify the findings. Use GPT-6.2 Sol with high reasoning effort for the coordinator and all subagents.
+subagent to verify the findings. Use GPT-6.2 Sol with medium reasoning effort for the coordinator and all subagents.
 Follow repository guidance for inspecting and testing code within the controller's scope.
 
 Apply this feedback policy in the axis briefs, independent verification, and final report:

@@ -2294,14 +2294,15 @@ func helperCodex(args []string) {
 		return
 	}
 	if want := os.Getenv("REVIEWCTL_EXPECT_REVIEW_GRADE"); want != "" {
-		if !slices.Contains(args, `model_reasoning_effort="high"`) || !slices.Contains(args, "gpt-6.2-sol") ||
+		if !slices.Contains(args, `model_reasoning_effort="medium"`) || !slices.Contains(args, "gpt-6.2-sol") ||
 			!slices.Contains(args, "agents.max_threads=20") {
 			fmt.Fprintln(os.Stderr, "unexpected Codex launch arguments:", args)
 			os.Exit(2)
 		}
 		skill, err := os.ReadFile(".agents/skills/reviewctl-grade/SKILL.md")
-		if err != nil || !bytes.Equal(skill, embeddedGradeSkill) {
-			fmt.Fprintln(os.Stderr, "bundled review grade skill was not installed")
+		if err != nil || !bytes.Equal(skill, embeddedGradeSkill) ||
+			!bytes.Contains(skill, []byte("Use GPT-6.2 Sol with medium reasoning effort for the coordinator and all subagents.")) {
+			fmt.Fprintln(os.Stderr, "bundled review grade skill must select GPT-6.2 Sol medium for the coordinator and all subagents")
 			os.Exit(2)
 		}
 	}
