@@ -380,6 +380,50 @@ func testInterruptedAttempt(t *testing.T, timeout time.Duration, cancelRun, preC
 	}
 }
 
+func TestGitHubAccessChecksHaveIndependentTimeouts(t *testing.T) {
+	temp := t.TempDir()
+	fakeBin := installProcessHelpers(t, temp)
+	t.Setenv("GO_WANT_REVIEWCTL_HELPER", "1")
+	t.Setenv("PATH", fakeBin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	// Two six-second repository lookups exceed a shared ten-second deadline.
+	t.Setenv("REVIEWCTL_FAKE_GITHUB_DELAY", "6s")
+	calls := filepath.Join(temp, "github-calls")
+	t.Setenv("REVIEWCTL_FAKE_DOCTOR_GITHUB_CALLS", calls)
+	cfg := Config{Repositories: []Repository{
+		{Provider: "github", Repository: "acme/service"},
+		{Provider: "github", Repository: "acme/other"},
+	}}
+	if err := checkGitHubAccess(cfg); err != nil {
+		t.Fatalf("checkGitHubAccess(two repositories) = %v, want success", err)
+	}
+	data, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(data), "auth\nrepo:acme/service\nrepo:acme/other\n"; got != want {
+		t.Errorf("GitHub doctor calls = %q, want %q", got, want)
+	}
+}
+
+func TestGitHubAccessChecksCancelSlowCommands(t *testing.T) {
+	for _, tc := range []struct{ name, args string }{
+		{"authentication", "auth status"},
+		{"repository", "repo view acme/service --json nameWithOwner"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fakeBin := installProcessHelpers(t, t.TempDir())
+			t.Setenv("GO_WANT_REVIEWCTL_HELPER", "1")
+			t.Setenv("PATH", fakeBin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			t.Setenv("REVIEWCTL_FAKE_GITHUB_DELAY", "12s")
+			t.Setenv("REVIEWCTL_FAKE_GITHUB_DELAY_ARGS", tc.args)
+			cfg := Config{Repositories: []Repository{{Provider: "github", Repository: "acme/service"}}}
+			if err := checkGitHubAccess(cfg); !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("checkGitHubAccess(slow %s) = %v, want context.DeadlineExceeded", tc.name, err)
+			}
+		})
+	}
+}
+
 func TestDoctorReportsSequentialPrerequisites(t *testing.T) {
 	temp := t.TempDir()
 	binary := filepath.Join(temp, "reviewctl")
@@ -1637,6 +1681,15 @@ func helperGit(args []string) {
 }
 
 func helperGH(args []string) {
+	if delay := os.Getenv("REVIEWCTL_FAKE_GITHUB_DELAY"); delay != "" {
+		if target := os.Getenv("REVIEWCTL_FAKE_GITHUB_DELAY_ARGS"); target == "" || target == strings.Join(args, " ") {
+			duration, err := time.ParseDuration(delay)
+			if err != nil {
+				os.Exit(90)
+			}
+			time.Sleep(duration)
+		}
+	}
 	if helperFindingIssueGH(args) {
 		return
 	}

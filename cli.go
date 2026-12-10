@@ -204,13 +204,11 @@ func checkCodex() error {
 }
 
 func checkGitHubAccess(cfg Config) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if err := runCommand(ctx, "", nil, "gh", "auth", "status"); err != nil {
+	if err := checkCommand("gh", "auth", "status"); err != nil {
 		return err
 	}
 	for _, repository := range cfg.Repositories {
-		if err := runCommand(ctx, "", nil, "gh", "repo", "view", repository.Repository, "--json", "nameWithOwner"); err != nil {
+		if err := checkCommand("gh", "repo", "view", repository.Repository, "--json", "nameWithOwner"); err != nil {
 			return err
 		}
 	}

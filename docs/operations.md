@@ -197,7 +197,9 @@ reviewctl doctor
 ```
 
 It checks the configuration, authenticated GitHub access to every configured repository, Codex, locked APM skills,
-SQLite state, and required local paths. Resolve every failed check before running reviews.
+SQLite state, and required local paths. GitHub authentication and each repository lookup have separate 10-second
+timeouts. The checks run in sequence, so the complete GitHub check can take longer than 10 seconds.
+Resolve every failed check before running reviews.
 
 ## Queue pull requests
 
