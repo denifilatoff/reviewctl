@@ -385,8 +385,8 @@ func TestGitHubAccessChecksHaveIndependentTimeouts(t *testing.T) {
 	fakeBin := installProcessHelpers(t, temp)
 	t.Setenv("GO_WANT_REVIEWCTL_HELPER", "1")
 	t.Setenv("PATH", fakeBin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	// Three four-second calls exceed a shared deadline but each fits the ten-second command timeout.
-	t.Setenv("REVIEWCTL_FAKE_GITHUB_DELAY", "4s")
+	// Two six-second repository lookups exceed a shared ten-second deadline.
+	t.Setenv("REVIEWCTL_FAKE_GITHUB_DELAY", "6s")
 	calls := filepath.Join(temp, "github-calls")
 	t.Setenv("REVIEWCTL_FAKE_DOCTOR_GITHUB_CALLS", calls)
 	cfg := Config{Repositories: []Repository{
