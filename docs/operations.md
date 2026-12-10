@@ -102,8 +102,10 @@ has its own publication marker, so a new round on the same commit can publish a 
 accepted it.
 
 `receipt_invalid` means the model returned an invalid draft or finding report. The PR stays queued, and the next
-analysis of the same head receives the validation error. Every open finding requires an assessment, including findings
-published only in a review summary. A redundant inline comment for an already published finding is omitted without
+analysis of the same head receives the validation error. Every finding in the current report requires an assessment.
+Previously recorded open findings also require one when the [origin policy](architecture.md#trust-and-publication)
+admits them for publication, including findings published only in a review summary. A redundant inline comment for
+an already published finding is omitted without
 discarding its assessment or independent new findings.
 
 ReviewCTL links existing open findings to their original discussions. It closes an owned discussion after a verified
