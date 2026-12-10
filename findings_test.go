@@ -63,6 +63,58 @@ func TestFindingPassExcludesTransferredFindingAfterThreadReopens(t *testing.T) {
 	}
 }
 
+func TestFindingPassSnapshotIncludesPublishedDiscussionHistory(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	attempt := findingTestAttempt(t, 2, 1, "current")
+	if _, err := store.db.Exec(`INSERT INTO finding_registries(pr_url, payload) VALUES(?, ?)`, attempt.URL,
+		`{"findings":[{"id":"F1","title":"Inline defect","status":"open","announced":true,"thread":{"id":"owned","url":"https://github.com/acme/service/pull/7#discussion_r41"}},
+		{"id":"F2","title":"Summary defect","status":"open","announced":true},{"id":"F3","title":"Unsent defect","status":"open"}]}`); err != nil {
+		t.Fatal(err)
+	}
+	threads := []githubReviewThread{
+		{ID: "owned", Comments: []githubReviewComment{
+			{DatabaseID: 41, Author: "reviewer", Body: "**F1** Inline defect."},
+			{DatabaseID: 42, Author: "author", Body: "The new guard rejects that input.", ReplyToID: 41},
+		}},
+		{ID: "unrelated", Comments: []githubReviewComment{{DatabaseID: 43, Author: "other", Body: "Another review."}}},
+	}
+	input, err := store.prepareFindingPass(ctx, attempt, threads, "reviewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "findings.json")
+	if _, err := input.instruction(path); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot struct {
+		Registry    findingRegistry
+		Discussions map[string][]findingDiscussionComment
+	}
+	if err := json.Unmarshal(raw, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]findingDiscussionComment{
+		"https://github.com/acme/service/pull/7#discussion_r41": {
+			{Author: "reviewer", Body: "**F1** Inline defect."},
+			{Author: "author", Body: "The new guard rejects that input."},
+		},
+	}
+	if !reflect.DeepEqual(snapshot.Discussions, want) {
+		t.Errorf("snapshot discussions = %+v, want %+v", snapshot.Discussions, want)
+	}
+	if got := snapshot.Registry.byID("F2"); got == nil || !got.Announced || got.Thread != nil {
+		t.Errorf("summary publication = %+v, want announced finding without a thread", got)
+	}
+	if got := snapshot.Registry.byID("F3"); got == nil || got.Announced || got.Thread != nil {
+		t.Errorf("unsent publication = %+v, want unannounced finding without a thread", got)
+	}
+}
+
 func TestFindingPassReusesAllocatedIDsAcrossRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "state.db")
