@@ -166,6 +166,28 @@ func observeFindingThread(pr PullRequest, thread githubReviewThread) findingThre
 		Resolved: thread.IsResolved, ResolvedBy: normalizeGitHubLogin(thread.ResolvedBy)}
 }
 
+func (f findingRecord) publishable() bool {
+	if len(f.Evidence) == 0 {
+		return true
+	}
+	var scope struct {
+		Origin, Disposition string
+		FollowUpURL         string `json:"follow_up_url"`
+	}
+	if err := json.Unmarshal(f.Evidence, &scope); err != nil {
+		return false
+	}
+	switch scope.Origin {
+	case "", "change":
+		return true
+	case "preexisting":
+		return scope.Disposition == "extend_scope" ||
+			scope.Disposition == "follow_up" && strings.TrimSpace(scope.FollowUpURL) != ""
+	default:
+		return false
+	}
+}
+
 func (f findingRecord) declined() bool {
 	return f.IssueTransfer != nil && f.IssueTransfer.Completed ||
 		f.Thread != nil && f.Thread.Resolved && !f.Thread.ClosedByController
@@ -284,7 +306,8 @@ Give every axis reviewer and the independent verifier this snapshot and the decl
 Before accepting any new finding, compare its meaning with declined discussions and their accepted scope limits.
 Changing a title, wording, location, or remedy does not make the same concern new. Apply an accepted scope limit
 to equivalent cases elsewhere in the PR. Keep independent defects distinct even when they concern the same file.
-Assess all remaining open or regressed findings, including announced findings without a GitHub thread.
+Assess all remaining open or regressed findings admitted for publication by review-delivery's
+"Findings the change did not make" policy, including announced findings without a GitHub thread.
 Every such finding requires a known_id assessment even when it is absent from review.json or has no inline position.
 Revisit controller-verified fixes on evidence of regression.
 Respect documented accepted risks.

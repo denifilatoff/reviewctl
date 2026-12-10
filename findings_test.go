@@ -187,6 +187,133 @@ func TestFindingPassReusesAllocatedIDsAcrossRestart(t *testing.T) {
 	}
 }
 
+func TestFindingPublicationRespectsOriginPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name, findings string
+		wantPublished  bool
+		wantIDs        []string
+	}{
+		{"legacy", `[{"id":"F1","title":"Earlier defect"},{"id":"F9","title":"Current defect"}]`, true, []string{"F1", "F2"}},
+		{"change", `[{"id":"F1","title":"Earlier defect","origin":"change"},{"id":"F9","title":"Current defect"}]`, true, []string{"F1", "F2"}},
+		{"stack", `[{"id":"F1","title":"Earlier defect","origin":"stack"},{"id":"F9","title":"Current defect"}]`, false, []string{"F2"}},
+		{"extend scope", `[{"id":"F1","title":"Earlier defect","origin":"preexisting","disposition":"extend_scope"},{"id":"F9","title":"Current defect"}]`, true, []string{"F1", "F2"}},
+		{"extend scope with issue", `[{"id":"F1","title":"Earlier defect","origin":"preexisting","disposition":"extend_scope","follow_up_url":"https://github.com/acme/service/issues/42"},{"id":"F9","title":"Current defect"}]`, true, []string{"F1", "F2"}},
+		{"untracked follow-up", `[{"id":"F1","title":"Earlier defect","origin":"preexisting","disposition":"follow_up"},{"id":"F9","title":"Current defect"}]`, false, []string{"F2"}},
+		{"tracked follow-up", `[{"id":"F1","title":"Earlier defect","origin":"preexisting","disposition":"follow_up","follow_up_url":"https://github.com/acme/service/issues/42"},{"id":"F9","title":"Current defect"}]`, true, []string{"F1", "F2"}},
+	} {
+		for _, destination := range []struct {
+			name   string
+			inline bool
+		}{{"summary", false}, {"inline", true}} {
+			t.Run(tc.name+"/"+destination.name, func(t *testing.T) {
+				ctx := context.Background()
+				store := openTestStore(t)
+				attempt := findingTestAttempt(t, 1, 1, "current")
+				input, err := store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+				if err != nil {
+					t.Fatal(err)
+				}
+				path := filepath.Join(t.TempDir(), "review.json")
+				writeFindingTestReport(t, path, attempt, tc.findings, `[]`)
+				draft := findingTestDraft(
+					FindingAssessment{ReportID: "F1", Status: findingOpen, Reason: "Earlier defect remains."},
+					FindingAssessment{ReportID: "F9", Status: findingOpen, Reason: "Current defect remains."},
+				)
+				if destination.inline {
+					draft.Comments = []ReviewComment{{Body: "Earlier defect."}, {Body: "Current defect."}}
+					draft.FindingAssessments[0].Comment, draft.FindingAssessments[1].Comment = 1, 2
+				}
+				if err := store.recordFindingPass(ctx, attempt, input, path, &draft); err != nil {
+					t.Fatal(err)
+				}
+				published := draft.Body
+				for _, comment := range draft.Comments {
+					published += "\n" + comment.Body
+				}
+				if got := strings.Contains(published, "Earlier defect"); got != tc.wantPublished {
+					t.Errorf("earlier finding published = %t, want %t; publication=%q", got, tc.wantPublished, published)
+				}
+				if !strings.Contains(published, "Current defect") {
+					t.Errorf("publication = %q, want independent current defect", published)
+				}
+				if !reflect.DeepEqual(draft.FindingPublication.Announced, tc.wantIDs) {
+					t.Errorf("announced IDs = %v, want %v", draft.FindingPublication.Announced, tc.wantIDs)
+				}
+				raw, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var saved struct{ Findings []struct{ ID, Title string } }
+				if err := json.Unmarshal(raw, &saved); err != nil {
+					t.Fatal(err)
+				}
+				if len(saved.Findings) != 2 || saved.Findings[0].ID != "F1" || saved.Findings[1].ID != "F2" {
+					t.Errorf("saved findings = %+v, want both diagnostic records with IDs F1 and F2", saved.Findings)
+				}
+			})
+		}
+	}
+}
+
+func TestFindingPassTracksExcludedFindingsUntilReadmitted(t *testing.T) {
+	for _, tc := range []struct{ name, findings, readmitted string }{
+		{"stack to change", `[{"id":"F1","title":"Earlier defect","origin":"stack"},{"id":"F9","title":"Current defect"}]`, `[{"id":"F8","title":"Earlier defect","origin":"change"}]`},
+		{"follow-up becomes tracked", `[{"id":"F1","title":"Earlier defect","origin":"preexisting","disposition":"follow_up"},{"id":"F9","title":"Current defect"}]`, `[{"id":"F8","title":"Earlier defect","origin":"preexisting","disposition":"follow_up","follow_up_url":"https://github.com/acme/service/issues/42"}]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			store := openTestStore(t)
+			attempt := findingTestAttempt(t, 1, 1, "current")
+			input, err := store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(t.TempDir(), "review.json")
+			writeFindingTestReport(t, path, attempt, tc.findings, `[]`)
+			draft := findingTestDraft(
+				FindingAssessment{ReportID: "F1", Status: findingOpen, Reason: "Earlier defect remains."},
+				FindingAssessment{ReportID: "F9", Status: findingOpen, Reason: "Current defect remains."},
+			)
+			if err := store.recordFindingPass(ctx, attempt, input, path, &draft); err != nil {
+				t.Fatal(err)
+			}
+			if err := store.recordFindingPublication(ctx, Publication{Attempt: attempt, Draft: draft, Login: "reviewer"}, attempt, nil); err != nil {
+				t.Fatal(err)
+			}
+			attempt.Pass++
+			input, err = store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFindingTestReport(t, path, attempt, `[]`, `[]`)
+			draft = findingTestDraft(FindingAssessment{KnownID: "F2", Status: findingOpen, Reason: "Current defect remains."})
+			if err := store.recordFindingPass(ctx, attempt, input, path, &draft); err != nil {
+				t.Fatalf("recordFindingPass(excluded finding omitted) = %v, want success", err)
+			}
+			attempt.Pass++
+			input, err = store.prepareFindingPass(ctx, attempt, nil, "reviewer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFindingTestReport(t, path, attempt, tc.readmitted, `[]`)
+			draft = findingTestDraft(
+				FindingAssessment{KnownID: "F1", ReportID: "F8", Status: findingOpen, Comment: 1, Reason: "Earlier defect is now eligible."},
+				FindingAssessment{KnownID: "F2", Status: findingOpen, Reason: "Current defect remains."},
+			)
+			draft.Comments = []ReviewComment{{Body: "Earlier defect."}}
+			if err := store.recordFindingPass(ctx, attempt, input, path, &draft); err != nil {
+				t.Fatal(err)
+			}
+			if got, want := draft.FindingPublication.Announced, []string{"F1"}; !reflect.DeepEqual(got, want) {
+				t.Errorf("readmitted announcements = %v, want %v", got, want)
+			}
+			if len(draft.Comments) != 1 || !strings.Contains(draft.Comments[0].Body, "**F1** Earlier defect.") {
+				t.Errorf("readmitted comments = %+v, want earlier finding at stable ID F1", draft.Comments)
+			}
+		})
+	}
+}
+
 func TestFindingPassReconcilesCurrentFamilyReferences(t *testing.T) {
 	ctx := context.Background()
 	store := openTestStore(t)
